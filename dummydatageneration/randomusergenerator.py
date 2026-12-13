@@ -37,7 +37,7 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '4', 'message' : str(error)}
 
-    # Generating Random User Data And Inserting Into "user_details" Table:S5
+    # Generating Random User Data And Inserting Into "profiles" Table:S5
     try:
         random_user_generator_db_connection = sqlite3.connect(database_file_path_object)
         random_user_generator_db_cursor = random_user_generator_db_connection.cursor()
@@ -45,12 +45,12 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
         for _ in range(user_count):
             while True:
                 generated_user_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
-                random_user_generator_db_cursor.execute('SELECT 1 FROM user_details WHERE user_id = ?', (generated_user_id,))
+                random_user_generator_db_cursor.execute('SELECT 1 FROM profiles WHERE user_id = ?', (generated_user_id,))
                 if random_user_generator_db_cursor.fetchone() is None:
                     break
 
             random_user_generator_db_cursor.execute('''
-                INSERT INTO user_details (
+                INSERT INTO profiles (
                     user_id,
                     user_name,
                     user_age,

@@ -17,11 +17,11 @@ def post_to_user_mapping(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-To-User-Generator', 'step' : '2', 'message' : str(error)}
 
-    # Fetching All User IDs From "user_details" Table:S3
+    # Fetching All User IDs From "profiles" Table:S3
     try:
         fetch_user_id_db_connection = sqlite3.connect(database_file_path_object)
         fetch_user_id_db_cursor = fetch_user_id_db_connection.cursor()
-        fetch_user_id_db_cursor.execute('SELECT user_id FROM user_details')
+        fetch_user_id_db_cursor.execute('SELECT user_id FROM profiles')
         user_id_list = [user_id_row[0] for user_id_row in fetch_user_id_db_cursor.fetchall()]
         fetch_user_id_db_connection.close()
     except Exception as error:

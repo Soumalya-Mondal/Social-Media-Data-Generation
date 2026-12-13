@@ -30,7 +30,7 @@ def reactions_api_endpoint(database_file_path: str, post_id: str, reaction_statu
         reactions_api_endpoint_db_cursor.execute('''
             SELECT u.user_name
             FROM post_like_map AS l
-            JOIN user_details AS u ON u.user_id = l.user_id
+            JOIN profiles AS u ON u.user_id = l.user_id
             WHERE l.post_id = ? AND l.like_status = ?
         ''', (post_id, reaction_status))
         reactions_api_endpoint_rows = reactions_api_endpoint_db_cursor.fetchall()

@@ -31,14 +31,14 @@ def posts_api_endpoint(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Posts-API-Endpoint', 'step' : '3', 'message' : str(error)}
 
-    # Fetching Author Names From "post_to_user_map" And "user_details" Tables:S4
+    # Fetching Author Names From "post_to_user_map" And "profiles" Tables:S4
     try:
         posts_api_endpoint_db_cursor.execute('''
             SELECT
                 m.post_id,
                 u.user_name
             FROM post_to_user_map AS m
-            JOIN user_details AS u ON u.user_id = m.user_id
+            JOIN profiles AS u ON u.user_id = m.user_id
             WHERE m.post_id IN ({placeholders})
         '''.format(placeholders = ','.join('?' * len(posts_api_endpoint_post_id_list))), posts_api_endpoint_post_id_list)
         posts_api_endpoint_author_rows = posts_api_endpoint_db_cursor.fetchall()
@@ -46,7 +46,7 @@ def posts_api_endpoint(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Posts-API-Endpoint', 'step' : '4', 'message' : str(error)}
 
-    # Fetching Like And Dislike User Names From "post_like_map" And "user_details" Tables:S5
+    # Fetching Like And Dislike User Names From "post_like_map" And "profiles" Tables:S5
     try:
         posts_api_endpoint_db_cursor.execute('''
             SELECT
@@ -54,7 +54,7 @@ def posts_api_endpoint(database_file_path: str) -> dict[str, str]:
                 l.like_status,
                 u.user_name
             FROM post_like_map AS l
-            JOIN user_details AS u ON u.user_id = l.user_id
+            JOIN profiles AS u ON u.user_id = l.user_id
             WHERE l.post_id IN ({placeholders})
         '''.format(placeholders = ','.join('?' * len(posts_api_endpoint_post_id_list))), posts_api_endpoint_post_id_list)
         posts_api_endpoint_reaction_rows = posts_api_endpoint_db_cursor.fetchall()

@@ -16,17 +16,17 @@ def users_api_endpoint(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-API-Endpoint', 'step' : '2', 'message' : str(error)}
 
-    # Fetching User Details From "user_details" Table:S3
+    # Fetching User Details From "profiles" Table:S3
     try:
         users_api_endpoint_db_connection = sqlite3.connect(database_file_path_object)
         users_api_endpoint_db_cursor = users_api_endpoint_db_connection.cursor()
         users_api_endpoint_db_cursor.execute('''
             SELECT user_name, user_age, user_email, user_address, user_city, user_country
-            FROM user_details
+            FROM profiles
             ORDER BY RANDOM()
             LIMIT 100
         ''')
-        user_details_json = json.dumps([dict(zip(['user_name', 'user_age', 'user_email', 'user_address', 'user_city', 'user_country'], user_details_row)) for user_details_row in users_api_endpoint_db_cursor.fetchall()])
+        profiles_json = json.dumps([dict(zip(['user_name', 'user_age', 'user_email', 'user_address', 'user_city', 'user_country'], profiles_row)) for profiles_row in users_api_endpoint_db_cursor.fetchall()])
         users_api_endpoint_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-API-Endpoint', 'step' : '3', 'message' : str(error)}
@@ -37,7 +37,7 @@ def users_api_endpoint(database_file_path: str) -> dict[str, str]:
             'status' : 'SUCCESS',
             'file_name' : 'Users-API-Endpoint',
             'step' : '4',
-            'message' : user_details_json
+            'message' : profiles_json
         }
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-API-Endpoint', 'step' : '4', 'message' : str(error)}
