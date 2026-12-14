@@ -56,46 +56,46 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S6] - {str(error)}')
 
-    # Calling "random_user_generator" Function:S7
-    try:
-        random_user_generator_backend_response = random_user_generator(database_file_path = str(database_file_path), user_count = int(USER_COUNT))
-        if random_user_generator_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{random_user_generator_backend_response['file_name']}:{random_user_generator_backend_response['step']}] - {random_user_generator_backend_response['message']}")
-            sys.exit(1)
-        elif random_user_generator_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {random_user_generator_backend_response['message']}")
-    except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
+    # # Calling "random_user_generator" Function:S7
+    # try:
+    #     random_user_generator_backend_response = random_user_generator(database_file_path = str(database_file_path), user_count = int(USER_COUNT))
+    #     if random_user_generator_backend_response['status'] == 'ERROR':
+    #         print(f"ERROR - [{random_user_generator_backend_response['file_name']}:{random_user_generator_backend_response['step']}] - {random_user_generator_backend_response['message']}")
+    #         sys.exit(1)
+    #     elif random_user_generator_backend_response['status'] == 'SUCCESS':
+    #         print(f"SUCCESS - {random_user_generator_backend_response['message']}")
+    # except Exception as error:
+    #     print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
 
-    # Calling "random_post_generator" Function:S8
-    try:
-        random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
-        if random_post_generator_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{random_post_generator_backend_response['file_name']}:{random_post_generator_backend_response['step']}] - {random_post_generator_backend_response['message']}")
-            sys.exit(1)
-        elif random_post_generator_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {random_post_generator_backend_response['message']}")
-    except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
+    # # Calling "random_post_generator" Function:S8
+    # try:
+    #     random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
+    #     if random_post_generator_backend_response['status'] == 'ERROR':
+    #         print(f"ERROR - [{random_post_generator_backend_response['file_name']}:{random_post_generator_backend_response['step']}] - {random_post_generator_backend_response['message']}")
+    #         sys.exit(1)
+    #     elif random_post_generator_backend_response['status'] == 'SUCCESS':
+    #         print(f"SUCCESS - {random_post_generator_backend_response['message']}")
+    # except Exception as error:
+    #     print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
 
-    # Calling "post_to_user_mapping" Function:S9
-    try:
-        post_to_user_mapping_backend_response = post_to_user_mapping(database_file_path = str(database_file_path))
-        if post_to_user_mapping_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{post_to_user_mapping_backend_response['file_name']}:{post_to_user_mapping_backend_response['step']}] - {post_to_user_mapping_backend_response['message']}")
-            sys.exit(1)
-        elif post_to_user_mapping_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {post_to_user_mapping_backend_response['message']}")
-    except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S9] - {str(error)}')
+    # # Calling "post_to_user_mapping" Function:S9
+    # try:
+    #     post_to_user_mapping_backend_response = post_to_user_mapping(database_file_path = str(database_file_path))
+    #     if post_to_user_mapping_backend_response['status'] == 'ERROR':
+    #         print(f"ERROR - [{post_to_user_mapping_backend_response['file_name']}:{post_to_user_mapping_backend_response['step']}] - {post_to_user_mapping_backend_response['message']}")
+    #         sys.exit(1)
+    #     elif post_to_user_mapping_backend_response['status'] == 'SUCCESS':
+    #         print(f"SUCCESS - {post_to_user_mapping_backend_response['message']}")
+    # except Exception as error:
+    #     print(f'ERROR - [Dummy-Data-Create:S9] - {str(error)}')
 
-    # Calling "post_like_map" Function:S10
-    try:
-        post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path))
-        if post_like_map_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{post_like_map_backend_response['file_name']}:{post_like_map_backend_response['step']}] - {post_like_map_backend_response['message']}")
-            sys.exit(1)
-        elif post_like_map_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {post_like_map_backend_response['message']}")
-    except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
+    # # Calling "post_like_map" Function:S10
+    # try:
+    #     post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path))
+    #     if post_like_map_backend_response['status'] == 'ERROR':
+    #         print(f"ERROR - [{post_like_map_backend_response['file_name']}:{post_like_map_backend_response['step']}] - {post_like_map_backend_response['message']}")
+    #         sys.exit(1)
+    #     elif post_like_map_backend_response['status'] == 'SUCCESS':
+    #         print(f"SUCCESS - {post_like_map_backend_response['message']}")
+    # except Exception as error:
+    #     print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
