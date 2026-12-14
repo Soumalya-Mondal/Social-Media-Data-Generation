@@ -44,3 +44,8 @@ except VerifyMismatchError:
 
 except (VerificationError, InvalidHashError):
     print("\nInvalid or corrupted password hash!")
+
+
+
+
+# uv run main.py && sleep 2 && find . -type d -name __pycache__ -exec rm -rf {} +

@@ -1,5 +1,5 @@
-# Define "random_user_generator" Function
-def random_user_generator(database_file_path: str, user_count: int) -> dict[str, str]:
+# Define "dummy_users_generator" Function
+def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -11,19 +11,19 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
         import string
         from argon2 import PasswordHasher
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '2', 'message' : str(error)}
 
     # Creating Faker Object:S3
     try:
         faker_object = Faker()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '3', 'message' : str(error)}
 
     # Creating Password Hasher Object:S4
     try:
@@ -35,21 +35,21 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
             salt_len = 16
         )
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '4', 'message' : str(error)}
 
     # Generating Random User Data And Inserting Into "profiles" Table:S5
     try:
-        random_user_generator_db_connection = sqlite3.connect(database_file_path_object)
-        random_user_generator_db_cursor = random_user_generator_db_connection.cursor()
+        dummy_users_generator_db_connection = sqlite3.connect(database_file_path_object)
+        dummy_users_generator_db_cursor = dummy_users_generator_db_connection.cursor()
 
         for _ in range(user_count):
             while True:
                 generated_user_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
-                random_user_generator_db_cursor.execute('SELECT 1 FROM profiles WHERE user_id = ?', (generated_user_id,))
-                if random_user_generator_db_cursor.fetchone() is None:
+                dummy_users_generator_db_cursor.execute('SELECT 1 FROM profiles WHERE user_id = ?', (generated_user_id,))
+                if dummy_users_generator_db_cursor.fetchone() is None:
                     break
 
-            random_user_generator_db_cursor.execute('''
+            dummy_users_generator_db_cursor.execute('''
                 INSERT INTO profiles (
                     user_id,
                     user_name,
@@ -72,10 +72,10 @@ def random_user_generator(database_file_path: str, user_count: int) -> dict[str,
                 faker_object.country(),
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
-        random_user_generator_db_connection.commit()
-        random_user_generator_db_connection.close()
+        dummy_users_generator_db_connection.commit()
+        dummy_users_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-User-Generator', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '5', 'message' : str(error)}
 
     # Return Success:S6
-    return {'status' : 'SUCCESS', 'file_name' : 'Random-User-Generator', 'step' : '6', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Users-Generator', 'step' : '6', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}
