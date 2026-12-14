@@ -1,7 +1,7 @@
 [project]
 name = "social-media-data-generation"
 version = "0.1.0"
-description = "Add your description here"
+description = "A Python toolkit for initializing SQLite social media schemas, generating synthetic data, and querying records as JSON."
 readme = "README.md"
 requires-python = ">=3.15"
 dependencies = [
