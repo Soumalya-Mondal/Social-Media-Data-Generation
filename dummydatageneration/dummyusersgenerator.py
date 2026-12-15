@@ -52,14 +52,16 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
                     user_email,
                     user_password_hash,
                     user_is_verified,
-                    user_account_status
-                ) VALUES (?, ?, ?, ?, ?)
+                    user_account_status,
+                    row_created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
             ''', (
                 generated_user_id,
                 faker_object.email(),
                 password_hasher.hash(generated_user_id),
                 secrets.choice([0, 1]),
-                secrets.choice(['active', 'suspended'])
+                secrets.choice(['active', 'suspended']),
+                datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
         dummy_users_generator_db_connection.commit()
         dummy_users_generator_db_connection.close()
@@ -105,8 +107,9 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
                     user_address,
                     user_city,
                     user_country,
-                    user_bio
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    user_bio,
+                    row_created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 profile_user_id,
                 faker_object.first_name(),
@@ -117,7 +120,8 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
                 faker_object.street_address(),
                 faker_object.city(),
                 faker_object.country(),
-                faker_object.text(max_nb_chars = 200).replace('\n', ' ')
+                faker_object.text(max_nb_chars = 200).replace('\n', ' '),
+                datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
         profiles_insert_db_connection.commit()
         profiles_insert_db_connection.close()

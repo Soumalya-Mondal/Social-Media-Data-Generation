@@ -22,6 +22,7 @@ if __name__ == '__main__':
         sys.path.append(str(Path.cwd()))
         from dummydatageneration.dbtablecreate import db_table_create
         from dummydatageneration.dummyusersgenerator import dummy_users_generator
+        from dummydatageneration.dummyfollowersgeneration import dummy_followers_generation
         from dummydatageneration.randompostgenerator import random_post_generator
         from dummydatageneration.posttousermapping import post_to_user_mapping
         from dummydatageneration.postlikemap import post_like_map
@@ -67,7 +68,19 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
 
-    # # Calling "random_post_generator" Function:S8
+    # Calling "dummy_followers_generation" Function:S8
+    try:
+        followers_count = int(os.getenv('FOLLOWERS_COUNT', '100'))
+        dummy_followers_generation_backend_response = dummy_followers_generation(database_file_path = str(database_file_path), followers_count = int(followers_count))
+        if dummy_followers_generation_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{dummy_followers_generation_backend_response['file_name']}:{dummy_followers_generation_backend_response['step']}] - {dummy_followers_generation_backend_response['message']}")
+            sys.exit(1)
+        elif dummy_followers_generation_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {dummy_followers_generation_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
+
+    # # Calling "random_post_generator" Function:S10
     # try:
     #     random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
     #     if random_post_generator_backend_response['status'] == 'ERROR':
@@ -76,9 +89,9 @@ if __name__ == '__main__':
     #     elif random_post_generator_backend_response['status'] == 'SUCCESS':
     #         print(f"SUCCESS - {random_post_generator_backend_response['message']}")
     # except Exception as error:
-    #     print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
+    #     print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
 
-    # # Calling "post_to_user_mapping" Function:S9
+    # # Calling "post_to_user_mapping" Function:S11
     # try:
     #     post_to_user_mapping_backend_response = post_to_user_mapping(database_file_path = str(database_file_path))
     #     if post_to_user_mapping_backend_response['status'] == 'ERROR':
@@ -87,9 +100,9 @@ if __name__ == '__main__':
     #     elif post_to_user_mapping_backend_response['status'] == 'SUCCESS':
     #         print(f"SUCCESS - {post_to_user_mapping_backend_response['message']}")
     # except Exception as error:
-    #     print(f'ERROR - [Dummy-Data-Create:S9] - {str(error)}')
+    #     print(f'ERROR - [Dummy-Data-Create:S11] - {str(error)}')
 
-    # # Calling "post_like_map" Function:S10
+    # # Calling "post_like_map" Function:S12
     # try:
     #     post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path))
     #     if post_like_map_backend_response['status'] == 'ERROR':
@@ -98,4 +111,4 @@ if __name__ == '__main__':
     #     elif post_like_map_backend_response['status'] == 'SUCCESS':
     #         print(f"SUCCESS - {post_like_map_backend_response['message']}")
     # except Exception as error:
-    #     print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
+    #     print(f'ERROR - [Dummy-Data-Create:S12] - {str(error)}')
