@@ -1,5 +1,5 @@
-# Define "dummy_post_likes" Function
-def dummy_post_likes(database_file_path: str) -> dict[str, str]:
+# Define "post_likes" Function
+def post_likes(database_file_path: str) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -8,13 +8,13 @@ def dummy_post_likes(database_file_path: str) -> dict[str, str]:
         import sqlite3
         import secrets
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '2', 'message' : str(error)}
 
     # Fetching All Post IDs From "posts" Table:S3
     try:
@@ -25,9 +25,9 @@ def dummy_post_likes(database_file_path: str) -> dict[str, str]:
         fetch_post_id_db_connection.close()
 
         if not post_id_list:
-            return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '3', 'message' : 'No Posts Found In "posts" Table'}
+            return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '3', 'message' : 'No Posts Found In "posts" Table'}
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '3', 'message' : str(error)}
 
     # Fetching All User IDs From "users" Table:S4
     try:
@@ -38,14 +38,14 @@ def dummy_post_likes(database_file_path: str) -> dict[str, str]:
         fetch_user_id_db_connection.close()
 
         if not user_id_list:
-            return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '4', 'message' : 'No Users Found In "users" Table'}
+            return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '4', 'message' : 'No Users Found In "users" Table'}
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '4', 'message' : str(error)}
 
     # Generating Maximum Unique Random Post Like Data Into "likes" Table:S5
     try:
-        dummy_post_likes_insert_db_connection = sqlite3.connect(database_file_path_object)
-        dummy_post_likes_insert_db_cursor = dummy_post_likes_insert_db_connection.cursor()
+        post_likes_insert_db_connection = sqlite3.connect(database_file_path_object)
+        post_likes_insert_db_cursor = post_likes_insert_db_connection.cursor()
         inserted_like_count = 0
         used_like_pair_set = set()
         while inserted_like_count < len(post_id_list) * len(user_id_list):
@@ -53,7 +53,7 @@ def dummy_post_likes(database_file_path: str) -> dict[str, str]:
             if selected_like_pair in used_like_pair_set:
                 continue
             used_like_pair_set.add(selected_like_pair)
-            dummy_post_likes_insert_db_cursor.execute('''
+            post_likes_insert_db_cursor.execute('''
                 INSERT INTO likes (
                     post_id,
                     user_id,
@@ -67,10 +67,10 @@ def dummy_post_likes(database_file_path: str) -> dict[str, str]:
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
             inserted_like_count += 1
-        dummy_post_likes_insert_db_connection.commit()
-        dummy_post_likes_insert_db_connection.close()
+        post_likes_insert_db_connection.commit()
+        post_likes_insert_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Post-Likes', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '5', 'message' : str(error)}
 
     # Return Success:S6
-    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Post-Likes', 'step' : '6', 'message' : f'{inserted_like_count} Post Like(s) Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Post-Likes', 'step' : '6', 'message' : f'{inserted_like_count} Post Like(s) Generated And Inserted Successfully'}

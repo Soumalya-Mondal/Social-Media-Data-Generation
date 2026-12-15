@@ -1,5 +1,5 @@
-# Define "dummy_comments_generator" Function
-def dummy_comments_generator(database_file_path: str, comment_count: int) -> dict[str, str]:
+# Define "comments_generator" Function
+def comments_generator(database_file_path: str, comment_count: int) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -9,19 +9,19 @@ def dummy_comments_generator(database_file_path: str, comment_count: int) -> dic
         import sqlite3
         import secrets
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '2', 'message' : str(error)}
 
     # Creating Faker Object:S3
     try:
         faker_object = Faker()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '3', 'message' : str(error)}
 
     # Fetching All Post IDs From "posts" Table:S4
     try:
@@ -32,9 +32,9 @@ def dummy_comments_generator(database_file_path: str, comment_count: int) -> dic
         fetch_post_id_db_connection.close()
 
         if not post_id_list:
-            return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '4', 'message' : 'No Posts Found In "posts" Table'}
+            return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '4', 'message' : 'No Posts Found In "posts" Table'}
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '4', 'message' : str(error)}
 
     # Fetching All User IDs From "users" Table:S5
     try:
@@ -45,17 +45,17 @@ def dummy_comments_generator(database_file_path: str, comment_count: int) -> dic
         fetch_user_id_db_connection.close()
 
         if not user_id_list:
-            return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '5', 'message' : 'No Users Found In "users" Table'}
+            return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '5', 'message' : 'No Users Found In "users" Table'}
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '5', 'message' : str(error)}
 
     # Generating Random Comment Data And Inserting Into "comments" Table:S6
     try:
-        dummy_comments_generator_db_connection = sqlite3.connect(database_file_path_object)
-        dummy_comments_generator_db_cursor = dummy_comments_generator_db_connection.cursor()
+        comments_generator_db_connection = sqlite3.connect(database_file_path_object)
+        comments_generator_db_cursor = comments_generator_db_connection.cursor()
 
         for _ in range(comment_count):
-            dummy_comments_generator_db_cursor.execute('''
+            comments_generator_db_cursor.execute('''
                 INSERT INTO comments (
                     post_id,
                     user_id,
@@ -69,10 +69,10 @@ def dummy_comments_generator(database_file_path: str, comment_count: int) -> dic
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
 
-        dummy_comments_generator_db_connection.commit()
-        dummy_comments_generator_db_connection.close()
+        comments_generator_db_connection.commit()
+        comments_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Comments-Generator', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '5', 'message' : str(error)}
 
     # Return Success:S7
-    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Comments-Generator', 'step' : '7', 'message' : f'{comment_count} Comment(s) Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Comments-Generator', 'step' : '7', 'message' : f'{comment_count} Comment(s) Generated And Inserted Successfully'}

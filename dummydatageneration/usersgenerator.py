@@ -1,5 +1,5 @@
-# Define "dummy_users_generator" Function
-def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
+# Define "users_generator" Function
+def users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -11,13 +11,13 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
         import string
         from argon2 import PasswordHasher
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '2', 'message' : str(error)}
 
     USER_ID_LENGTH = 12
 
@@ -32,21 +32,21 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
             salt_len = 16
         )
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '3', 'message' : str(error)}
 
     # Generating Random User Data And Inserting Into "users" Table:S4
     try:
-        dummy_users_generator_db_connection = sqlite3.connect(database_file_path_object)
-        dummy_users_generator_db_cursor = dummy_users_generator_db_connection.cursor()
+        users_generator_db_connection = sqlite3.connect(database_file_path_object)
+        users_generator_db_cursor = users_generator_db_connection.cursor()
 
         for _ in range(user_count):
             while True:
                 generated_user_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(USER_ID_LENGTH))
-                dummy_users_generator_db_cursor.execute('SELECT 1 FROM users WHERE user_id = ?', (generated_user_id,))
-                if dummy_users_generator_db_cursor.fetchone() is None:
+                users_generator_db_cursor.execute('SELECT 1 FROM users WHERE user_id = ?', (generated_user_id,))
+                if users_generator_db_cursor.fetchone() is None:
                     break
 
-            dummy_users_generator_db_cursor.execute('''
+            users_generator_db_cursor.execute('''
                 INSERT INTO users (
                     user_id,
                     user_email,
@@ -63,10 +63,10 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
                 secrets.choice(['active', 'suspended']),
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
-        dummy_users_generator_db_connection.commit()
-        dummy_users_generator_db_connection.close()
+        users_generator_db_connection.commit()
+        users_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '4', 'message' : str(error)}
 
     # Fetching All user_ids From "users" Table:S5
     try:
@@ -76,7 +76,7 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
         fetched_user_id_list = [row[0] for row in fetch_users_db_cursor.fetchall()]
         fetch_users_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '5', 'message' : str(error)}
 
     # Generating Random Profile Data And Inserting Into "profiles" Table:S6
     try:
@@ -126,7 +126,7 @@ def dummy_users_generator(database_file_path: str, user_count: int) -> dict[str,
         profiles_insert_db_connection.commit()
         profiles_insert_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Users-Generator', 'step' : '6', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '6', 'message' : str(error)}
 
     # Return Success:S7
-    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Users-Generator', 'step' : '7', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Users-Generator', 'step' : '7', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}

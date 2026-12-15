@@ -1,4 +1,4 @@
-# Define Dummy Data Create Function
+# Define Main Function
 if __name__ == '__main__':
     # Importing Python Module:S1
     try:
@@ -7,29 +7,29 @@ if __name__ == '__main__':
         from pathlib import Path
         from dotenv import load_dotenv
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S1] - {str(error)}')
+        print(f'ERROR - [Main:S1] - {str(error)}')
 
     # Loading Environment Variables From ".env" File:S2
     try:
         load_dotenv()
-        USER_COUNT = int(os.getenv('USER_COUNT', '10'))
-        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '100'))
-        POST_COUNT = int(os.getenv('POST_COUNT', '100'))
-        COMMENT_COUNT = int(os.getenv('COMMENT_COUNT', '1000'))
+        USERS_COUNT = int(os.getenv('USERS_COUNT', '200'))
+        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '50'))
+        POSTS_COUNT = int(os.getenv('POSTS_COUNT', '100'))
+        COMMENTS_COUNT = int(os.getenv('COMMENTS_COUNT', '1000'))
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S2] - {str(error)}')
+        print(f'ERROR - [Main:S2] - {str(error)}')
 
     # Appending System Path & Importing User-Define Function:S3
     try:
         sys.path.append(str(Path.cwd()))
         from dummydatageneration.dbtablecreate import db_table_create
-        from dummydatageneration.dummyusersgenerator import dummy_users_generator
-        from dummydatageneration.dummyfollowersgeneration import dummy_followers_generation
-        from dummydatageneration.dummypostsgenerator import dummy_posts_generator
-        from dummydatageneration.dummypostlikes import dummy_post_likes
-        from dummydatageneration.dummycommentsgenerator import dummy_comments_generator
+        from dummydatageneration.usersgenerator import users_generator
+        from dummydatageneration.followersgeneration import followers_generation
+        from dummydatageneration.postsgenerator import posts_generator
+        from dummydatageneration.postlikes import post_likes
+        from dummydatageneration.commentsgenerator import comments_generator
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S3] - {str(error)}')
+        print(f'ERROR - [Main:S3] - {str(error)}')
 
     # Define Folder & File Path:S4
     try:
@@ -38,7 +38,7 @@ if __name__ == '__main__':
         database_folder_path.mkdir(parents = True, exist_ok = True)
         database_file_path = Path(database_folder_path) / 'DummySocialMedia.db'
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S4] - {str(error)}')
+        print(f'ERROR - [Main:S4] - {str(error)}')
 
     # Removing Existing Database File If Present:S5
     try:
@@ -46,7 +46,7 @@ if __name__ == '__main__':
             database_file_path.unlink()
             print(f'SUCCESS - Existing Database File Removed: {database_file_path}')
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S5] - {str(error)}')
+        print(f'ERROR - [Main:S5] - {str(error)}')
 
     # Calling "db_table_create" Function:S6
     try:
@@ -57,59 +57,59 @@ if __name__ == '__main__':
         elif db_table_create_backend_response['status'] == 'SUCCESS':
             print(f"SUCCESS - {db_table_create_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S6] - {str(error)}')
+        print(f'ERROR - [Main:S6] - {str(error)}')
 
-    # Calling "dummy_users_generator" Function:S7
+    # Calling "users_generator" Function:S7
     try:
-        dummy_users_generator_backend_response = dummy_users_generator(database_file_path = str(database_file_path), user_count = int(USER_COUNT))
-        if dummy_users_generator_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{dummy_users_generator_backend_response['file_name']}:{dummy_users_generator_backend_response['step']}] - {dummy_users_generator_backend_response['message']}")
+        users_generator_backend_response = users_generator(database_file_path = str(database_file_path), user_count = int(USERS_COUNT))
+        if users_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{users_generator_backend_response['file_name']}:{users_generator_backend_response['step']}] - {users_generator_backend_response['message']}")
             sys.exit(1)
-        elif dummy_users_generator_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {dummy_users_generator_backend_response['message']}")
+        elif users_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {users_generator_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
+        print(f'ERROR - [Main:S7] - {str(error)}')
 
-    # Calling "dummy_followers_generation" Function:S8
+    # Calling "followers_generation" Function:S8
     try:
-        dummy_followers_generation_backend_response = dummy_followers_generation(database_file_path = str(database_file_path), followers_count = int(FOLLOWERS_COUNT))
-        if dummy_followers_generation_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{dummy_followers_generation_backend_response['file_name']}:{dummy_followers_generation_backend_response['step']}] - {dummy_followers_generation_backend_response['message']}")
+        followers_generation_backend_response = followers_generation(database_file_path = str(database_file_path), followers_count = int(FOLLOWERS_COUNT))
+        if followers_generation_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{followers_generation_backend_response['file_name']}:{followers_generation_backend_response['step']}] - {followers_generation_backend_response['message']}")
             sys.exit(1)
-        elif dummy_followers_generation_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {dummy_followers_generation_backend_response['message']}")
+        elif followers_generation_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {followers_generation_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
+        print(f'ERROR - [Main:S8] - {str(error)}')
 
-    # Calling "dummy_posts_generator" Function:S10
+    # Calling "posts_generator" Function:S10
     try:
-        dummy_posts_generator_backend_response = dummy_posts_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
-        if dummy_posts_generator_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{dummy_posts_generator_backend_response['file_name']}:{dummy_posts_generator_backend_response['step']}] - {dummy_posts_generator_backend_response['message']}")
+        posts_generator_backend_response = posts_generator(database_file_path = str(database_file_path), post_count = int(POSTS_COUNT))
+        if posts_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{posts_generator_backend_response['file_name']}:{posts_generator_backend_response['step']}] - {posts_generator_backend_response['message']}")
             sys.exit(1)
-        elif dummy_posts_generator_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {dummy_posts_generator_backend_response['message']}")
+        elif posts_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {posts_generator_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
+        print(f'ERROR - [Main:S10] - {str(error)}')
 
-    # Calling "dummy_post_likes" Function:S12
+    # Calling "post_likes" Function:S12
     try:
-        dummy_post_likes_backend_response = dummy_post_likes(database_file_path = str(database_file_path))
-        if dummy_post_likes_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{dummy_post_likes_backend_response['file_name']}:{dummy_post_likes_backend_response['step']}] - {dummy_post_likes_backend_response['message']}")
+        post_likes_backend_response = post_likes(database_file_path = str(database_file_path))
+        if post_likes_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{post_likes_backend_response['file_name']}:{post_likes_backend_response['step']}] - {post_likes_backend_response['message']}")
             sys.exit(1)
-        elif dummy_post_likes_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {dummy_post_likes_backend_response['message']}")
+        elif post_likes_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {post_likes_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S12] - {str(error)}')
+        print(f'ERROR - [Main:S12] - {str(error)}')
 
-    # Calling "dummy_comments_generator" Function:S13
+    # Calling "comments_generator" Function:S13
     try:
-        dummy_comments_generator_backend_response = dummy_comments_generator(database_file_path = str(database_file_path), comment_count = int(COMMENT_COUNT))
-        if dummy_comments_generator_backend_response['status'] == 'ERROR':
-            print(f"ERROR - [{dummy_comments_generator_backend_response['file_name']}:{dummy_comments_generator_backend_response['step']}] - {dummy_comments_generator_backend_response['message']}")
+        comments_generator_backend_response = comments_generator(database_file_path = str(database_file_path), comment_count = int(COMMENTS_COUNT))
+        if comments_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{comments_generator_backend_response['file_name']}:{comments_generator_backend_response['step']}] - {comments_generator_backend_response['message']}")
             sys.exit(1)
-        elif dummy_comments_generator_backend_response['status'] == 'SUCCESS':
-            print(f"SUCCESS - {dummy_comments_generator_backend_response['message']}")
+        elif comments_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {comments_generator_backend_response['message']}")
     except Exception as error:
-        print(f'ERROR - [Dummy-Data-Create:S13] - {str(error)}')
+        print(f'ERROR - [Main:S13] - {str(error)}')

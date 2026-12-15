@@ -1,13 +1,13 @@
 # Social Media Data Generation
 
-**A Python and SQLite foundation for synthetic social-media datasets, relational modeling, and JSON query helpers.**
+**A Python and SQLite toolkit for generating synthetic social-media datasets and exploring relational data models.**
 
-The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, and reactions. It also includes legacy JSON query helpers that have not yet been updated to the current schema. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
+The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
 > [!IMPORTANT]
-> **Current implementation status:** running `main.py` creates six tables and generates accounts, profiles, follows, posts with authors, and one reaction for every user–post pair. All generation stages target the current schema and are enabled. The `comments` table has no generator, and the legacy query helpers are incompatible with the current schema. This is a local dataset generator, not a REST API.
+> **Current implementation status:** running `main.py` creates six tables and generates accounts, profiles, follows, posts with authors, one reaction for every user–post pair, and a configurable number of comments. All generation stages target the current schema and are enabled. This is a local dataset generator, not a REST API; the repository does not contain API or JSON query-helper modules.
 
 > [!WARNING]
 > **Running `main.py` deletes the existing `database/DummySocialMedia.db` before recreating it.** Back up any data you need to retain before running the entry point.
@@ -19,9 +19,8 @@ The project combines a relational social-media schema with generators for fictio
 - [Requirements and technology stack](#requirements-and-technology-stack)
 - [Installation and quick start](#installation-and-quick-start)
 - [Configuration](#configuration)
-- [Database schema](#database-schema)
+- [Database Table Schema](#database-table-schema)
 - [Data-generation modules](#data-generation-modules)
-- [Query helpers](#query-helpers)
 - [Response contract and error handling](#response-contract-and-error-handling)
 - [Inspecting and validating the database](#inspecting-and-validating-the-database)
 - [Troubleshooting](#troubleshooting)
@@ -31,11 +30,10 @@ The project combines a relational social-media schema with generators for fictio
 
 ## Overview and implementation status
 
-The codebase has three main responsibilities:
+The codebase has two main responsibilities:
 
 1. **Schema initialization:** create tables for accounts, profiles, follows, posts, reactions, and comments.
-2. **Synthetic data generation:** populate accounts, profiles, follows, posts with authorship and visibility, and positive/negative reactions.
-3. **Data retrieval:** read selected database records and return JSON-encoded results through ordinary Python functions.
+2. **Synthetic data generation:** populate accounts, profiles, follows, posts with authorship and visibility, positive/negative reactions, and comments.
 
 Their integration status differs in the current source:
 
@@ -47,20 +45,19 @@ Their integration status differs in the current source:
 | Post generation | Inserts titles, multi-paragraph bodies, authors, visibility, and timestamps into `posts` | Active in `main.py`; compatible with the current schema |
 | Post authorship | Assigns each post a randomly selected account ID in `posts.user_id` | Part of post generation; no separate author-mapping generator |
 | Reaction generation | Generates one reaction for every user–post pair | Active in `main.py`; targets current `likes` table |
-| Query helpers | Return user, post, and reaction data as JSON strings | Importable functions; incompatible with the newly initialized schema |
-| Comment generation | The `comments` table exists in the current schema | No generator implemented |
+| Comment generation | Inserts synthetic text for randomly selected user–post pairs | Active in `main.py`; compatible with the current schema |
 | HTTP service | No web framework, routes, or server entry point | Not implemented |
 
-With positive user/post counts and non-negative follow attempts, a successful fresh run produces:
+With positive user/post counts and non-negative follow/comment counts, a successful fresh run produces:
 
 | Table | Row count |
 | --- | --- |
-| `users` | `USER_COUNT` |
-| `profiles` | `USER_COUNT` |
-| `follows` | Actual sampled unique pairs; at most `min(FOLLOWERS_COUNT, USER_COUNT × (USER_COUNT - 1))` |
-| `posts` | `POST_COUNT` |
-| `likes` | `USER_COUNT × POST_COUNT` |
-| `comments` | `0` |
+| `users` | `USERS_COUNT` |
+| `profiles` | `USERS_COUNT` |
+| `follows` | Actual sampled unique pairs; at most `min(FOLLOWERS_COUNT, USERS_COUNT × (USERS_COUNT - 1))` |
+| `posts` | `POSTS_COUNT` |
+| `likes` | `USERS_COUNT × POSTS_COUNT` |
+| `comments` | `COMMENTS_COUNT` |
 
 ## Architecture and repository structure
 
@@ -68,20 +65,20 @@ With positive user/post counts and non-negative follow attempts, a successful fr
 
 ```mermaid
 flowchart TD
-    A[Run main.py from the repository root] --> B[Load .env and parse user/post counts]
+    A[Run main.py from the repository root] --> B[Load .env and parse all four generation counts]
     B --> C[Create the database directory]
     C --> D[Delete DummySocialMedia.db if it exists]
     D --> E[Call db_table_create]
     E --> F[Create six tables in SQLite]
     F --> G[Generate accounts in users]
     G --> H[Generate profiles for all account IDs]
-    H --> I[Read FOLLOWERS_COUNT and generate follows]
+    H --> I[Generate follows]
     I --> J[Generate posts with authors and visibility]
     J --> K[Generate a Like or Dislike for every user–post pair]
-    K --> L[Leave comments empty]
+    K --> L[Generate comments for random user–post pairs]
 ```
 
-The entry point prints a result for schema creation, user/profile generation, follow generation, post generation, and reaction generation, in that order. Each post stores its author directly in `posts.user_id`; there is no separate author-mapping stage. The query helpers are not called by the entry point.
+The entry point prints a result for schema creation, user/profile generation, follow generation, post generation, reaction generation, and comment generation, in that order. Each post stores its author directly in `posts.user_id`; there is no separate author-mapping stage.
 
 ### Repository layout
 
@@ -90,14 +87,11 @@ Social-Media-Data-Generation/
 ├── main.py                         # Reset database and run all supported generation stages
 ├── dummydatageneration/
 │   ├── dbtablecreate.py             # Current six-table SQLite schema
-│   ├── dummyusersgenerator.py       # Current account and profile generator
-│   ├── dummyfollowersgeneration.py  # Current directed-follow generator
-│   ├── dummypostsgenerator.py       # Current posts, authorship, and visibility generator
-│   └── dummypostlikes.py            # Current exhaustive Like/Dislike generator
-├── apibackend/
-│   ├── usersapiendpoint.py          # Legacy profile query helper
-│   ├── postsapiendpoint.py          # Legacy posts and engagement query helper
-│   └── reactionsapiendpoint.py      # Legacy reaction-user query helper
+│   ├── usersgenerator.py       # Current account and profile generator
+│   ├── followersgeneration.py  # Current directed-follow generator
+│   ├── postsgenerator.py       # Current posts, authorship, and visibility generator
+│   ├── postlikes.py            # Current exhaustive Like/Dislike generator
+│   └── commentsgenerator.py    # Current random-comment generator
 ├── database/
 │   └── DummySocialMedia.db          # Runtime database; directory ignored by Git
 ├── .env.example                    # Example generation counts
@@ -117,13 +111,11 @@ All public functions below return `dict[str, str]` using the [shared response co
 | Module | Function signature | Responsibility |
 | --- | --- | --- |
 | `dummydatageneration.dbtablecreate` | `db_table_create(database_file_path: str)` | Create the current schema |
-| `dummydatageneration.dummyusersgenerator` | `dummy_users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
-| `dummydatageneration.dummyfollowersgeneration` | `dummy_followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
-| `dummydatageneration.dummypostsgenerator` | `dummy_posts_generator(database_file_path: str, post_count: int)` | Insert post records |
-| `dummydatageneration.dummypostlikes` | `dummy_post_likes(database_file_path: str)` | Insert user–post reactions |
-| `apibackend.usersapiendpoint` | `users_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy profiles |
-| `apibackend.postsapiendpoint` | `posts_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy posts with engagement details |
-| `apibackend.reactionsapiendpoint` | `reactions_api_endpoint(database_file_path: str, post_id: str, reaction_status: str)` | Retrieve names of users with a selected legacy reaction |
+| `dummydatageneration.usersgenerator` | `users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
+| `dummydatageneration.followersgeneration` | `followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
+| `dummydatageneration.postsgenerator` | `posts_generator(database_file_path: str, post_count: int)` | Insert post records |
+| `dummydatageneration.postlikes` | `post_likes(database_file_path: str)` | Insert user–post reactions |
+| `dummydatageneration.commentsgenerator` | `comments_generator(database_file_path: str, comment_count: int)` | Insert comments for randomly selected posts and users |
 
 ## Requirements and technology stack
 
@@ -133,7 +125,7 @@ All public functions below return `dict[str, str]` using the [shared response co
 - **uv** for the recommended dependency installation and execution workflow.
 - A Python build with **SQLite support**. The schema uses stored generated columns, requiring SQLite **3.31.0 or newer**.
 - Write access to the working directory for database creation and replacement.
-- IANA time-zone data for `Asia/Kolkata` when running the user/profile, follow, post, and reaction generators. Some systems need an additional system time-zone package or the Python `tzdata` package. The lockfile includes `tzdata` as a Windows-only transitive dependency of Faker, not as an unconditional project dependency.
+- IANA time-zone data for `Asia/Kolkata` when running any record generator. Some systems need an additional system time-zone package or the Python `tzdata` package. The lockfile includes `tzdata` as a Windows-only transitive dependency of Faker, not as an unconditional project dependency.
 
 SQLite is accessed through Python's standard-library `sqlite3` module; no separate database server is required. The SQLite command-line tool is optional.
 
@@ -142,10 +134,10 @@ SQLite is accessed through Python's standard-library `sqlite3` module; no separa
 | Dependency | Declared requirement | Version in `uv.lock` | Role |
 | --- | --- | --- | --- |
 | `argon2-cffi` | `>=25.1.0` | `25.1.0` | Password hashing in the account generator |
-| `faker` | `>=40.69.0` | `40.69.0` | Fictional names, emails, birth dates, addresses, bios, and post text |
+| `faker` | `>=40.69.0` | `40.69.0` | Fictional names, emails, birth dates, addresses, bios, post text, and comments |
 | `python-dotenv` | `>=1.2.4` | `1.2.4` | Load configuration from `.env` |
 
-Standard-library modules provide filesystem access, SQLite connections, JSON serialization, cryptographically strong random selection, timestamps, and time-zone conversion.
+Standard-library modules provide filesystem access, SQLite connections, cryptographically strong random selection, timestamps, and time-zone conversion.
 
 ## Installation and quick start
 
@@ -178,12 +170,13 @@ cp .env.example .env
 Its settings are:
 
 ```dotenv
-USER_COUNT=100
-FOLLOWERS_COUNT=100
-POST_COUNT=10
+USERS_COUNT=200
+FOLLOWERS_COUNT=50
+POSTS_COUNT=100
+COMMENTS_COUNT=1000
 ```
 
-These are the values in `.env.example`, not the fallback defaults in `main.py`. `USER_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POST_COUNT` controls how many post records are generated. Reactions have no separate count setting: every user reacts to every post, so these example values produce **1,000 reaction rows**. Use positive user and post counts for the full pipeline.
+These are the values in `.env.example`, not the fallback defaults in `main.py`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. Reactions have no separate count setting: every user reacts to every post, so these example values produce **20,000 reaction rows** and **1,000 comments**. Use positive user and post counts for the full pipeline; follow and comment counts may be zero.
 
 ### 3. Preserve an existing database if needed
 
@@ -207,10 +200,11 @@ With the example configuration and no existing database, a successful run prints
 
 ```text
 SUCCESS - Table Created Successfully
-SUCCESS - 100 User(s) Generated And Inserted Successfully
+SUCCESS - 200 User(s) Generated And Inserted Successfully
 SUCCESS - <actual-follow-count> Follower(s) Generated And Inserted Successfully
-SUCCESS - 10 Post(s) Generated And Inserted Successfully
-SUCCESS - 1000 Post Like(s) Generated And Inserted Successfully
+SUCCESS - 100 Post(s) Generated And Inserted Successfully
+SUCCESS - 20000 Post Like(s) Generated And Inserted Successfully
+SUCCESS - 1000 Comment(s) Generated And Inserted Successfully
 ```
 
 `<actual-follow-count>` is a placeholder for the number of inserted follow pairs. Duplicate samples are skipped, so this may be less than `FOLLOWERS_COUNT`. Existing environment variables or a different `.env` can also change the counts.
@@ -221,7 +215,7 @@ If a database already existed, its removal is reported before those messages:
 SUCCESS - Existing Database File Removed: <repository-root>/database/DummySocialMedia.db
 ```
 
-The resulting database contains six application tables. With the example configuration, a successful fresh run inserts 100 accounts and 100 profiles, up to 100 follows, 10 posts, and 1,000 reactions. Only `comments` remains empty. The message `Post Like(s)` counts both `Like` and `Dislike` rows. See [Inspecting and validating the database](#inspecting-and-validating-the-database) for read-only checks.
+The resulting database contains six application tables. With the example configuration, a successful fresh run inserts 200 accounts and 200 profiles, up to 50 follows, 100 posts, 20,000 reactions, and 1,000 comments. The message `Post Like(s)` counts both `Like` and `Dislike` rows. See [Inspecting and validating the database](#inspecting-and-validating-the-database) for read-only checks.
 
 ### Alternative: initialize a separate database programmatically
 
@@ -250,13 +244,14 @@ The initializer uses `CREATE TABLE IF NOT EXISTS`. It creates missing tables but
 
 | Variable | Default | Parsing | Current effect |
 | --- | --- | --- | --- |
-| `USER_COUNT` | `10` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
-| `FOLLOWERS_COUNT` | `100` | `int(...)` | Number of random follow-generation attempts; read immediately before calling the follow generator |
-| `POST_COUNT` | `100` | `int(...)` | Number of post records to generate |
+| `USERS_COUNT` | `200` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
+| `FOLLOWERS_COUNT` | `50` | `int(...)` | Number of random follow-generation attempts |
+| `POSTS_COUNT` | `100` | `int(...)` | Number of post records to generate |
+| `COMMENTS_COUNT` | `1000` | `int(...)` | Number of comment records to generate |
 
-Existing process environment variables take precedence over `.env` values under the default `load_dotenv()` behavior. `.env.example` provides 100 users, 100 follow attempts, and 10 posts. No positive-range validation is implemented for these counts. For a successful full pipeline, use `USER_COUNT > 0`, `POST_COUNT > 0`, and `FOLLOWERS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows.
+All four counts are parsed together before database initialization. Existing process environment variables take precedence over `.env` values under the default `load_dotenv()` behavior. `.env.example` provides 200 users, 50 follow attempts, 100 posts, and 1,000 comments. No positive-range validation is implemented for these counts. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows.
 
-Zero or negative user/post counts do not provide a supported schema-only mode for `main.py`: the post generator requires users even when asked to generate zero posts, and the reaction generator requires existing posts and users. With no users, positive follow attempts fail even earlier. For schema-only initialization, call `db_table_create()` directly as shown above.
+Zero or negative user/post counts do not provide a supported schema-only mode for `main.py`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `COMMENTS_COUNT=0` skips comment inserts, but the comment generator still checks its user/post prerequisites. Negative follow/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
 
 Other settings are currently defined in code:
 
@@ -267,12 +262,12 @@ Other settings are currently defined in code:
 | Generated timestamp time zone | `Asia/Kolkata`; ISO 8601 text with a `+05:30` offset |
 | Generated user/post identifier format | 12 characters from uppercase ASCII letters and digits |
 | Generated profile birth-year range | `1900`–`2024`, inclusive; the upper bound is hard-coded |
-| User/post query sample size | At most 100 records, selected with `ORDER BY RANDOM()` |
-| Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, and reactions; Faker for synthetic content |
+| Comment text generation | `Faker.text(max_nb_chars=300)` |
+| Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, reactions, and comment user/post selection; Faker for synthetic content |
 
-There is no environment variable for the database path, random seed, query limit, or time zone. Functions accept a database path directly, but the entry point derives its path from the **current working directory**, not the location of `main.py`.
+There is no environment variable for the database path, random seed, or time zone. Functions accept a database path directly, but the entry point derives its path from the **current working directory**, not the location of `main.py`.
 
-## Database schema
+## Database Table Schema
 
 The schema in `dummydatageneration/dbtablecreate.py` separates account credentials from profile information and stores authorship directly on posts.
 
@@ -360,7 +355,7 @@ There is no inserted separator between the two names, and no uniqueness constrai
 | `post_body` | `TEXT` | Required |
 | `post_visibility` | `TEXT` | Default `'public'`; allowed non-null values: `'public'`, `'followers'`, `'private'` |
 
-The table also declares `UNIQUE (post_id, user_id)`. Authorship is represented by `posts.user_id`; the current schema has no separate `post_to_user_map` table. Visibility is stored metadata, not an implemented access-control policy.
+The table also declares `UNIQUE (post_id, user_id)`. Authorship is represented by `posts.user_id`; there is no separate author-mapping table. Visibility is stored metadata, not an implemented access-control policy.
 
 ### `likes` — positive and negative reactions
 
@@ -370,7 +365,7 @@ The table also declares `UNIQUE (post_id, user_id)`. Authorship is represented b
 | `user_id` | `TEXT` | Required, exactly 12 characters; references `profiles.user_id` |
 | `like_status` | `TEXT` | Required; exactly `'Like'` or `'Dislike'` |
 
-`UNIQUE (post_id, user_id)` allows at most one reaction row per user–post pair. Both the current schema and reaction generator use **`Dislike`**. The legacy query helpers still use the incompatible spelling **`DisLiKe`**.
+`UNIQUE (post_id, user_id)` allows at most one reaction row per user–post pair. Both the schema and reaction generator use the case-sensitive values **`Like`** and **`Dislike`**.
 
 ### `comments` — post discussion
 
@@ -380,14 +375,14 @@ The table also declares `UNIQUE (post_id, user_id)`. Authorship is represented b
 | `user_id` | `TEXT` | Required, exactly 12 characters; references `profiles.user_id` |
 | `comment_content` | `TEXT` | Required |
 
-There is no unique user–post constraint on comments, so a user may have multiple comments on a post.
+There is no unique user–post constraint on comments, so a user may have multiple comments on a post. `comments_generator()` populates this table after reactions are generated.
 
 ## Data-generation modules
 
 > [!NOTE]
-> All generators below work with `db_table_create()` and are enabled in `main.py`. Only the query helpers in `apibackend/` still target legacy fields and tables. There is no comment generator or separate author-mapping generator.
+> All generators below work with `db_table_create()` and are enabled in `main.py`. Accounts and profiles are generated together; posts store authorship directly, without a separate author-mapping generator.
 
-### Accounts and profiles: `dummy_users_generator()`
+### Accounts and profiles: `users_generator()`
 
 The function runs in two phases.
 
@@ -409,7 +404,7 @@ The default `PasswordHasher` algorithm is Argon2id. The resulting encoded hash i
 
 **Rerun behavior:** this is not an upsert. On a fresh schema, one successful call creates the requested accounts and matching profiles. Calling it again on a populated database commits new accounts first, then attempts to create profiles for every account, including those already profiled. This can fail on `profiles.user_id` uniqueness and leave the newly committed accounts without profiles. The success message reports the requested user count, not an independent count of inserted profiles.
 
-### Follow relationships: `dummy_followers_generation()`
+### Follow relationships: `followers_generation()`
 
 The function loads all IDs from `users` and makes `followers_count` random-pair attempts. For each attempt, it:
 
@@ -422,7 +417,7 @@ The loop is committed once, and the success message reports the **actual inserte
 
 With zero users, positive attempts fail during random selection. With one user, every attempt is skipped because there is no other account to follow. Existing database pairs are not loaded into the in-memory set, so repeated direct calls can fail on the unique-pair constraint. Negative counts are not rejected; their loops make no attempts.
 
-### Posts: `dummy_posts_generator()`
+### Posts: `posts_generator()`
 
 - Generates unique 12-character post IDs, checking for collisions in `posts`.
 - Fetches all `user_id` values from the `users` table and returns an error if none exist.
@@ -438,7 +433,7 @@ The text is random word-based content, not guaranteed to be semantically coheren
 
 **Prerequisites and reruns:** it requires at least one row in `users`, even for `post_count=0`. It selects authors from `users`, while the declared foreign key references `profiles.user_id`; the normal pipeline creates matching profiles first, and direct callers should do the same. Repeated successful calls append new posts rather than replacing existing posts. There is no enforcement of visibility, account status, or follow relationships when choosing authors or generating content.
 
-### Reactions: `dummy_post_likes()`
+### Reactions: `post_likes()`
 
 The function creates an **exhaustive user–post reaction matrix**:
 
@@ -452,113 +447,39 @@ For a fresh database using the example configuration, a successful generation ru
 
 | Generated entity | Expected count after one complete generation pass |
 | --- | --- |
-| Accounts and matching profiles | `100` each |
-| Posts with authorship stored in `posts.user_id` | `10` |
-| Reaction rows | `1,000` |
+| Accounts and matching profiles | `200` each |
+| Posts with authorship stored in `posts.user_id` | `100` |
+| Reaction rows | `20,000` |
+| Comment rows, generated by the next stage | `1,000` |
 
 Every user reacts to every post, including their own posts, regardless of post visibility, account status, or follow relationships. These are synthetic relationships, not a simulation of access-control rules. The function returns an error if no posts exist, then checks that users exist; it does not treat an empty input as a successful zero-reaction run.
 
 **Rerun behavior:** the function does not load existing reaction pairs before starting. Calling it on a populated `likes` table can fail on the unique user–post constraint; it does not update reactions or generate only missing pairs. Use it once after generating all desired users and posts in a fresh database. The success message's `Post Like(s)` count includes both positive and negative reactions.
 
-## Query helpers
+### Comments: `comments_generator()`
 
-The files in `apibackend/` define **Python functions**, despite their endpoint-oriented names. They do not provide HTTP URLs, request handlers, authentication, or a listening server.
+- Loads all IDs from `posts` and `users`, returning an error if either table has no records.
+- Runs `comment_count` insert iterations, selecting a random post and a random user independently with `secrets.choice()` each time.
+- Generates comment text with `Faker.text(max_nb_chars=300)`.
+- Supplies a time-zone-aware `Asia/Kolkata` ISO 8601 timestamp as `row_created_at`.
+- Commits once after the insertion loop and reports the requested comment count.
 
-All three helpers use a caller-supplied database path and return a response dictionary. On successful data retrieval, `message` contains a **JSON string**, not an already decoded list.
+For non-negative counts and valid prerequisites, a successful call inserts exactly `comment_count` rows. Unlike reactions, comments are **not** generated for every user–post pair, and repeated pairs are allowed. Some posts or users may receive no comments; others may receive multiple comments.
 
-### `users_api_endpoint()`
+The generator does not enforce post visibility, account status, follow relationships, or whether the commenter is also the author. It selects users from `users`, while the declared foreign key references `profiles.user_id`; generate matching profiles first when calling it directly. There is no reply/thread model in the schema.
 
-Queries legacy `profiles` using `ORDER BY RANDOM() LIMIT 100` and serializes these fields:
-
-```json
-[
-  {
-    "user_name": "Jordan Example",
-    "user_age": 32,
-    "user_email": "jordan@example.com",
-    "user_address": "123 Example Street",
-    "user_city": "Example City",
-    "user_country": "Example Country"
-  }
-]
-```
-
-This is an illustrative **decoded legacy payload**. On the current schema, the query fails because `profiles.user_age` and `profiles.user_email` do not exist. The helper does not return user IDs, password hashes, or timestamps.
-
-### `posts_api_endpoint()`
-
-Selects up to 100 random records from legacy `post_details`, then fetches author names and reactions for the selected post IDs using parameterized queries against the legacy mapping tables.
-
-An illustrative decoded payload is:
-
-```json
-[
-  {
-    "author_name": "Jordan Example",
-    "post_title": "Example generated post title",
-    "post_body": "First example paragraph.\n\nSecond example paragraph.",
-    "like_count": 2,
-    "dislike_count": 1,
-    "liked_users_list": ["Alex Example", "Taylor Example"],
-    "disliked_users_list": ["Morgan Example"]
-  }
-]
-```
-
-Missing author mappings produce `"Unknown"`; missing reaction mappings produce empty lists and zero counts. The payload does not include `post_id`, `user_id`, or timestamps. Reaction classification recognizes only the legacy spellings `'Like'` and `'DisLiKe'`.
-
-There are no pagination parameters, visibility checks, or configurable limits. Random sampling does not provide stable page ordering.
-
-### `reactions_api_endpoint()`
-
-Accepts a post ID and a case-sensitive `reaction_status`:
-
-| Accepted argument | Meaning |
-| --- | --- |
-| `"Like"` | Return names of users with positive legacy reactions |
-| `"DisLiKe"` | Return names of users with negative legacy reactions |
-
-The helper joins legacy `post_like_map` with `profiles` and returns a JSON-encoded list of names, for example:
-
-```json
-["Alex Example", "Taylor Example"]
-```
-
-No result limit or explicit ordering is applied. `"Dislike"`, despite being valid in the current `likes` schema, is rejected by this helper. The caller must obtain a post ID separately because the post helper does not include it in its response.
-
-### Calling a helper and decoding a response
-
-This example handles both query errors and the helpers' special missing-database response:
-
-```python
-import json
-
-from apibackend.usersapiendpoint import users_api_endpoint
-
-result = users_api_endpoint("database/DummySocialMedia.db")
-
-if result["status"] == "ERROR":
-    print(f'[{result["file_name"]}:S{result["step"]}] {result["message"]}')
-elif result["step"] == "2":
-    # Missing databases are reported as SUCCESS with a plain-text message.
-    print(result["message"])
-else:
-    users = json.loads(result["message"])
-    print(users)
-```
-
-Against a database produced by the current initializer, this example reports the documented schema error. Successful data decoding requires a compatible legacy database; the repository does not currently provide a legacy-schema initializer or migration adapter.
+**Prerequisites and reruns:** posts and users must exist even when `comment_count=0`. A successful repeated call appends comments to the existing table rather than replacing them or checking for duplicates.
 
 ## Response contract and error handling
 
-Generator and query functions return the same four string-valued fields:
+The schema initializer and all generator functions return the same four string-valued fields:
 
 | Field | Meaning |
 | --- | --- |
 | `status` | `"SUCCESS"` or `"ERROR"` |
 | `file_name` | Logical component identifier, such as `"DB-Table-Create"` |
 | `step` | Numbered processing stage, represented as a string |
-| `message` | Success description, exception message, or JSON-encoded query result |
+| `message` | Success description or error message |
 
 Example schema-creation response:
 
@@ -571,21 +492,21 @@ Example schema-creation response:
 }
 ```
 
-Example legacy query failure against the current database:
+Example comment-generation failure when no posts exist:
 
 ```json
 {
   "status": "ERROR",
-  "file_name": "Posts-API-Endpoint",
-  "step": "3",
-  "message": "no such table: post_details"
+  "file_name": "Comments-Generator",
+  "step": "4",
+  "message": "No Posts Found In \"posts\" Table"
 }
 ```
 
 Important behavior:
 
 - Functions catch exceptions at numbered stages and usually return error dictionaries rather than propagating those exceptions.
-- A missing database is returned by the query helpers as `status="SUCCESS"`, `step="2"`, and `message="Database File Does Not Exist"`. This message is plain text, not JSON.
+- These are ordinary Python dictionaries, not JSON strings or HTTP responses. The JSON blocks above only illustrate their contents.
 - All schema and generator calls in `main.py` exit with code `1` if a function returns an `ERROR` response.
 - Other entry-point exception handlers print an error and may continue execution. A zero process exit code alone is not sufficient proof that every intended stage completed.
 - Schema creation uses separate connections and commits for each table, so it is not one atomic transaction. A later failure can leave a partially initialized database.
@@ -614,7 +535,7 @@ with sqlite3.connect(database_uri, uri=True) as connection:
 PY
 ```
 
-With positive user/post counts and non-negative follow attempts, a successful fresh entry-point run should report `USER_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POST_COUNT` posts, `USER_COUNT × POST_COUNT` reactions, zero comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example`, the counts are 100 users, 100 profiles, up to 100 follows, 10 posts, 1,000 reactions, and zero comments. A database created only by `db_table_create()` has zero rows in all six tables.
+With positive user/post counts and non-negative follow/comment counts, a successful fresh entry-point run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `USERS_COUNT × POSTS_COUNT` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example`, the counts are 200 users, 200 profiles, up to 50 follows, 100 posts, 20,000 reactions, and 1,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
 
 ### Optional SQLite CLI inspection
 
@@ -638,7 +559,7 @@ PRAGMA foreign_key_check;
 
 ### Queries for the current schema
 
-These queries target the current schema rather than the legacy helpers. After a successful `main.py` run with positive user/post counts, they return generated account/profile information, posts with authors and reaction counts, and follow counts.
+After a successful `main.py` run with positive user/post counts, these queries return generated account/profile information, posts with authors and reaction counts, and follow counts. The comment query returns records when `COMMENTS_COUNT > 0`.
 
 **Account and profile information:**
 
@@ -688,31 +609,49 @@ JOIN profiles AS p ON p.user_id = u.user_id
 ORDER BY u.id;
 ```
 
-The post query demonstrates the current table and reaction names; it is not an authorization-aware feed implementation.
+**Comments with commenter and post information:**
+
+```sql
+SELECT
+    c.id AS comment_id,
+    c.post_id,
+    p.post_title,
+    pr.user_name AS commenter_name,
+    c.comment_content,
+    c.row_created_at
+FROM comments AS c
+JOIN posts AS p ON p.post_id = c.post_id
+JOIN profiles AS pr ON pr.user_id = c.user_id
+ORDER BY c.row_created_at DESC
+LIMIT 100;
+```
+
+These are inspection queries, not authorization-aware feed or API implementations.
 
 ## Troubleshooting
 
 | Symptom | Explanation and next step |
 | --- | --- |
-| `comments` is empty after `uv run main.py` | Expected: the schema includes comments, but no comment generator is implemented. |
-| `posts` or `likes` is empty after `uv run main.py` | Not expected after a successful run with positive user/post counts. Both generators are enabled; inspect console errors, `USER_COUNT`, and `POST_COUNT`. Earlier failures stop later stages when returned as `ERROR` responses. |
-| `users` or `profiles` are empty after a run | Check the console for errors and verify `USER_COUNT`. Zero or negative user counts create no new accounts. A schema-only `db_table_create()` call never inserts data. |
+| `comments` is empty after `uv run main.py` | Expected only when no inserts were requested or generation did not complete. Verify `COMMENTS_COUNT` and console errors; with a positive count, a successful full run generates comments. |
+| `posts` or `likes` is empty after `uv run main.py` | Not expected after a successful run with positive user/post counts. Both generators are enabled; inspect console errors, `USERS_COUNT`, and `POSTS_COUNT`. Earlier failures stop later stages when returned as `ERROR` responses. |
+| `users` or `profiles` are empty after a run | Check the console for errors and verify `USERS_COUNT`. Zero or negative user counts create no new accounts. A schema-only `db_table_create()` call never inserts data. |
 | Fewer follows than `FOLLOWERS_COUNT` | The count is an attempt budget. Duplicate pairs are skipped without retries; self-follows are excluded. |
 | Follow generation reports `Cannot choose from an empty sequence` | There are no accounts to sample. Generate users first; `FOLLOWERS_COUNT=0` skips follow attempts but does not bypass the full pipeline's user/post prerequisites. For a schema-only database, call `db_table_create()` directly. |
-| Post generation reports `No Users Found In "users" Table` | Generate accounts and matching profiles first, or use a positive `USER_COUNT` in `main.py`. The post generator checks for users even when `POST_COUNT=0`. |
-| Reaction generation reports `No Posts Found In "posts" Table` | Generate posts first. In `main.py`, use a positive `POST_COUNT`; zero or negative values generate no posts and the reaction stage returns an error. |
+| Post generation reports `No Users Found In "users" Table` | Generate accounts and matching profiles first, or use a positive `USERS_COUNT` in `main.py`. The post generator checks for users even when `POSTS_COUNT=0`. |
+| Reaction generation reports `No Posts Found In "posts" Table` | Generate posts first. In `main.py`, use a positive `POSTS_COUNT`; zero or negative values generate no posts and the reaction stage returns an error. |
 | Reaction generation reports `No Users Found In "users" Table` | The reaction generator requires both posts and users. For direct calls, initialize the schema and generate accounts/profiles and posts before reactions. |
+| Comment generation reports `No Posts Found In "posts" Table` or `No Users Found In "users" Table` | Generate accounts, matching profiles, and posts first. Both tables must contain records even when `COMMENTS_COUNT=0`. |
+| Some posts have no comments, or a user comments on the same post repeatedly | Expected: comment pairs are sampled independently with replacement. `COMMENTS_COUNT` is a total row count, not a per-post or per-user quota. |
 | Direct generator reruns fail with a unique-constraint error | User generation retries profiles for all existing accounts; follow and reaction generation do not check existing database pairs. These functions are not idempotent. Use a separate fresh database for experiments rather than rerunning against data you need to keep. |
 | Previous database records disappear | The entry point intentionally unlinks the database before initialization. Restore a backup if available; preserve a copy before future runs. |
 | `cannot INSERT into generated column "user_name"` | Manual or older code is supplying a generated column. Omit `user_name`; the current user generator already does this. |
 | `NOT NULL constraint failed: ...row_created_at` | All current tables require an explicit timestamp; there is no timestamp default. |
 | Identifier length check fails | Current user/post IDs and relationship IDs must be exactly 12 characters, not eight. |
-| `no such table: post_details`, `post_to_user_map`, or `post_like_map` | A legacy module is running against the current schema. Those tables are not created by `db_table_create()`. |
-| `no such column: user_age` | The legacy user query expects an age field in `profiles`; the current schema stores birth-date components instead. |
-| Reaction argument `Dislike` is rejected | `reactions_api_endpoint()` accepts exactly `Like` and `DisLiKe`. The current `likes` table and `dummy_post_likes()` generator instead use `Like` and `Dislike`. |
-| `Database File Does Not Exist` with a success status | This is the query helpers' missing-file convention. Verify the supplied path and initialize the intended database first. |
+| `no such table: users`, `posts`, or another application table during a direct generator call | Initialize the same database path with `db_table_create()` first. A SQLite connection may create an empty database file if the path does not already exist. |
+| `no such column: user_age` in a custom query | The schema stores birth-day, birth-month, and birth-year fields instead of a stored age. Update the query to use the current profile columns. |
+| A manually inserted reaction fails its status check | Use exactly `Like` or `Dislike`, matching the case-sensitive schema values. |
 | `unable to open database file` | Check directory permissions and paths. Direct initializer calls require the parent directory to exist; read-only inspection requires an existing database. |
-| Configuration parsing reports an invalid integer | All three counts are parsed with `int()`. `USER_COUNT` and `POST_COUNT` are read before database reset; `FOLLOWERS_COUNT` is read after account/profile generation. These exception handlers print errors and may continue into later stages, so an exit code alone is not proof of complete generation. Use integer values and inspect console errors and table counts. |
+| Configuration parsing reports an invalid integer | All four counts are parsed with `int()` before database reset. The exception handler prints an error but does not explicitly stop the entry point, so later stages may still run or replace the database. Use integer values and inspect console errors and table counts. |
 | `ModuleNotFoundError` for Faker, dotenv, or Argon2 | Run `uv sync --locked`, then execute through `uv run` from the repository root. |
 | Python version cannot satisfy the project | Install the selected interpreter with `uv python install 3.15`; the project declares Python `>=3.15`. |
 | Generated-column schema creation fails on an old SQLite build | Inspect `sqlite3.sqlite_version` and use SQLite 3.31.0 or newer. |
@@ -726,7 +665,7 @@ The post query demonstrates the current table and reaction names; it is not an a
 - **No authentication or authorization:** there is no login flow, permission layer, visibility enforcement, or HTTP service.
 - **Local storage:** SQLite files and backups are not encrypted by this application. Git ignore rules prevent routine tracking, not local access or accidental disclosure.
 - **Declared versus enforced relationships:** enable `PRAGMA foreign_keys = ON` on every relevant connection in any future integration that needs referential integrity. Setting it once in a separate SQLite shell does not change the application's connections.
-- **Parameterized record values:** generator inserts and helper queries use bound parameters for values. SQL result serialization is not HTML sanitization; downstream interfaces must still handle content appropriately.
+- **Parameterized record values:** generator inserts use bound parameters for values. Generated text is not HTML sanitization; downstream interfaces must still handle content appropriately.
 
 ### Performance and reproducibility
 
@@ -734,10 +673,10 @@ The post query demonstrates the current table and reaction names; it is not an a
 - **Random pair rejection adds overhead:** collecting every pair by repeated random selection takes approximately `N log N` draws in expectation for `N = U × P`, with an in-memory set proportional to `N`. The final unselected pairs become progressively harder to sample.
 - **Argon2 is intentionally resource-intensive:** each generated account hash uses roughly 64 MiB of configured Argon2 working memory, along with the configured time cost and parallelism.
 - **Follow attempts are not an exact target:** duplicates consume the attempt budget, and rebuilding the non-self candidate list on each attempt adds work proportional to the user count. Large budgets do not guarantee a complete follow graph.
-- **Random query ordering can become expensive:** `ORDER BY RANDOM() LIMIT 100` is convenient for samples but is not a scalable pagination strategy for large tables.
+- **Comments scale with the requested count:** comment generation performs one insert per requested row. It does not deduplicate user–post pairs or guarantee an even distribution across posts.
 - **No reproducible seed interface:** `secrets`-based identifiers and selections, Faker content, and randomly salted hashes vary between runs. Seeding Faker alone would not make the full dataset deterministic.
 - **No coordinated pipeline transaction:** each function manages its own database work, and accounts are committed before profiles. Error paths do not consistently guarantee connection cleanup, and the code does not provide a pipeline-wide rollback, migration system, or retry policy.
-- **Reruns are not incremental orchestration:** `main.py` resets the database. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post generation appends new posts. Neither mode implements a resumable seeding workflow.
+- **Reruns are not incremental orchestration:** `main.py` resets the database. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post and comment generation append new rows. Neither mode implements a resumable seeding workflow.
 
 ## Development notes
 
@@ -745,11 +684,11 @@ The repository currently contains no automated test suite, configured CI workflo
 
 The supported generation workflow is already enabled. Remaining development boundaries include:
 
-1. Update query helpers to join `users` and `profiles`, handle birth-date fields, query `posts` and `likes`, and recognize the current `Like`/`Dislike` values.
-2. Decide on foreign-key enforcement, count validation, reset safeguards, transaction handling, and safe generator reruns.
-3. Decide whether follow generation should remain attempt-based or guarantee a requested count within the available-pair limit.
-4. Decide whether reactions should remain exhaustive or use a configurable sparse sampling strategy.
-5. Add a comment generator or an HTTP layer only if those features are required.
+1. Decide on foreign-key enforcement, count validation, reset safeguards, transaction handling, and safe generator reruns.
+2. Decide whether follow generation should remain attempt-based or guarantee a requested count within the available-pair limit.
+3. Decide whether reactions should remain exhaustive or use a configurable sparse sampling strategy.
+4. Decide whether comments need per-post limits, reply threads, or visibility-aware sampling.
+5. Add a query-helper or HTTP layer only if those features are required; neither is included in the current repository.
 
 These are development considerations, **not features implemented by this documentation**.
 

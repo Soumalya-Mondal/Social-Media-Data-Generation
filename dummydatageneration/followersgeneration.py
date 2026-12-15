@@ -1,5 +1,5 @@
-# Define "dummy_followers_generation" Function
-def dummy_followers_generation(database_file_path: str, followers_count: int) -> dict[str, str]:
+# Define "followers_generation" Function
+def followers_generation(database_file_path: str, followers_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -8,13 +8,13 @@ def dummy_followers_generation(database_file_path: str, followers_count: int) ->
         import sqlite3
         import secrets
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Followers-Generation', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Followers-Generation', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '2', 'message' : str(error)}
 
     # Fetching All user_ids From "users" Table:S3
     try:
@@ -24,12 +24,12 @@ def dummy_followers_generation(database_file_path: str, followers_count: int) ->
         fetched_user_id_list = [row[0] for row in fetch_users_db_cursor.fetchall()]
         fetch_users_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Followers-Generation', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '3', 'message' : str(error)}
 
     # Generating Random Follow Relationships And Inserting Into "follows" Table:S4
     try:
-        dummy_followers_generation_db_connection = sqlite3.connect(database_file_path_object)
-        dummy_followers_generation_db_cursor = dummy_followers_generation_db_connection.cursor()
+        followers_generation_db_connection = sqlite3.connect(database_file_path_object)
+        followers_generation_db_cursor = followers_generation_db_connection.cursor()
 
         generated_follow_pair_set = set()
 
@@ -49,7 +49,7 @@ def dummy_followers_generation(database_file_path: str, followers_count: int) ->
             # Adding Follow Pair To Generated Set
             generated_follow_pair_set.add(follow_pair)
 
-            dummy_followers_generation_db_cursor.execute('''
+            followers_generation_db_cursor.execute('''
                 INSERT INTO follows (
                     follower_user_id,
                     following_user_id,
@@ -61,10 +61,10 @@ def dummy_followers_generation(database_file_path: str, followers_count: int) ->
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
 
-        dummy_followers_generation_db_connection.commit()
-        dummy_followers_generation_db_connection.close()
+        followers_generation_db_connection.commit()
+        followers_generation_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Followers-Generation', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '4', 'message' : str(error)}
 
     # Return Success:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Followers-Generation', 'step' : '5', 'message' : f'{len(generated_follow_pair_set)} Follower(s) Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Followers-Generation', 'step' : '5', 'message' : f'{len(generated_follow_pair_set)} Follower(s) Generated And Inserted Successfully'}
