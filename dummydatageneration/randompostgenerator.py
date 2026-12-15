@@ -18,6 +18,8 @@ def random_post_generator(database_file_path: str, post_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Random-Post-Generator', 'step' : '2', 'message' : str(error)}
 
+    POST_ID_LENGTH = 12
+
     # Creating Faker Object:S3
     try:
         faker_object = Faker()
@@ -31,7 +33,7 @@ def random_post_generator(database_file_path: str, post_count: int) -> dict[str,
 
         for _ in range(post_count):
             while True:
-                generated_post_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
+                generated_post_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(POST_ID_LENGTH))
                 random_post_generator_db_cursor.execute('SELECT 1 FROM post_details WHERE post_id = ?', (generated_post_id,))
                 if random_post_generator_db_cursor.fetchone() is None:
                     break

@@ -56,16 +56,16 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S6] - {str(error)}')
 
-    # # Calling "dummy_users_generator" Function:S7
-    # try:
-    #     dummy_users_generator_backend_response = dummy_users_generator(database_file_path = str(database_file_path), user_count = int(USER_COUNT))
-    #     if dummy_users_generator_backend_response['status'] == 'ERROR':
-    #         print(f"ERROR - [{dummy_users_generator_backend_response['file_name']}:{dummy_users_generator_backend_response['step']}] - {dummy_users_generator_backend_response['message']}")
-    #         sys.exit(1)
-    #     elif dummy_users_generator_backend_response['status'] == 'SUCCESS':
-    #         print(f"SUCCESS - {dummy_users_generator_backend_response['message']}")
-    # except Exception as error:
-    #     print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
+    # Calling "dummy_users_generator" Function:S7
+    try:
+        dummy_users_generator_backend_response = dummy_users_generator(database_file_path = str(database_file_path), user_count = int(USER_COUNT))
+        if dummy_users_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{dummy_users_generator_backend_response['file_name']}:{dummy_users_generator_backend_response['step']}] - {dummy_users_generator_backend_response['message']}")
+            sys.exit(1)
+        elif dummy_users_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {dummy_users_generator_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Dummy-Data-Create:S7] - {str(error)}')
 
     # # Calling "random_post_generator" Function:S8
     # try:
