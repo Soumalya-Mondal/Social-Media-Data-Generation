@@ -13,7 +13,9 @@ if __name__ == '__main__':
     try:
         load_dotenv()
         USER_COUNT = int(os.getenv('USER_COUNT', '10'))
+        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '100'))
         POST_COUNT = int(os.getenv('POST_COUNT', '100'))
+        COMMENT_COUNT = int(os.getenv('COMMENT_COUNT', '1000'))
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S2] - {str(error)}')
 
@@ -25,6 +27,7 @@ if __name__ == '__main__':
         from dummydatageneration.dummyfollowersgeneration import dummy_followers_generation
         from dummydatageneration.dummypostsgenerator import dummy_posts_generator
         from dummydatageneration.dummypostlikes import dummy_post_likes
+        from dummydatageneration.dummycommentsgenerator import dummy_comments_generator
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S3] - {str(error)}')
 
@@ -69,8 +72,7 @@ if __name__ == '__main__':
 
     # Calling "dummy_followers_generation" Function:S8
     try:
-        followers_count = int(os.getenv('FOLLOWERS_COUNT', '100'))
-        dummy_followers_generation_backend_response = dummy_followers_generation(database_file_path = str(database_file_path), followers_count = int(followers_count))
+        dummy_followers_generation_backend_response = dummy_followers_generation(database_file_path = str(database_file_path), followers_count = int(FOLLOWERS_COUNT))
         if dummy_followers_generation_backend_response['status'] == 'ERROR':
             print(f"ERROR - [{dummy_followers_generation_backend_response['file_name']}:{dummy_followers_generation_backend_response['step']}] - {dummy_followers_generation_backend_response['message']}")
             sys.exit(1)
@@ -100,3 +102,14 @@ if __name__ == '__main__':
             print(f"SUCCESS - {dummy_post_likes_backend_response['message']}")
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S12] - {str(error)}')
+
+    # Calling "dummy_comments_generator" Function:S13
+    try:
+        dummy_comments_generator_backend_response = dummy_comments_generator(database_file_path = str(database_file_path), comment_count = int(COMMENT_COUNT))
+        if dummy_comments_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{dummy_comments_generator_backend_response['file_name']}:{dummy_comments_generator_backend_response['step']}] - {dummy_comments_generator_backend_response['message']}")
+            sys.exit(1)
+        elif dummy_comments_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {dummy_comments_generator_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Dummy-Data-Create:S13] - {str(error)}')
