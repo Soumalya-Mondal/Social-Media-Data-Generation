@@ -46,7 +46,7 @@ Their integration status differs in the current source:
 | Follow generation | Samples directed user pairs, excluding self-follows and duplicates within the run | Active in `main.py`; compatible with the current schema |
 | Post generation | Generates titles and multi-paragraph bodies | Requires legacy `post_details`; invocation disabled |
 | Author mapping | Assigns each post to a randomly selected profile | Requires legacy `post_details` and `post_to_user_map`; invocation disabled |
-| Reaction generation | Generates one reaction for every user–post pair | Requires legacy `post_details` and `post_like_map`; invocation disabled |
+| Reaction generation | Generates one reaction for every user–post pair | Active in `main.py`; targets current `likes` table |
 | Query helpers | Return user, post, and reaction data as JSON strings | Importable functions; incompatible with the newly initialized schema |
 | Comment generation | The `comments` table exists in the current schema | No generator implemented |
 | HTTP service | No web framework, routes, or server entry point | Not implemented |
@@ -82,7 +82,7 @@ Social-Media-Data-Generation/
 │   ├── dummyusersgenerator.py       # Current account and profile generator
 │   ├── dummyfollowersgeneration.py  # Current directed-follow generator
 │   ├── dummypostsgenerator.py       # Post-content generator
-│   └── postlikemap.py               # Legacy exhaustive reaction generator
+│   └── dummypostlikes.py            # Legacy exhaustive reaction generator
 ├── apibackend/
 │   ├── usersapiendpoint.py          # Legacy profile query helper
 │   ├── postsapiendpoint.py          # Legacy posts and engagement query helper
@@ -110,7 +110,7 @@ All public functions below return `dict[str, str]` using the [shared response co
 | `dummydatageneration.dummyusersgenerator` | `dummy_users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
 | `dummydatageneration.dummyfollowersgeneration` | `dummy_followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
 | `dummydatageneration.dummypostsgenerator` | `dummy_posts_generator(database_file_path: str, post_count: int)` | Insert post records |
-| `dummydatageneration.postlikemap` | `post_like_map(database_file_path: str)` | Insert legacy user–post reactions |
+| `dummydatageneration.dummypostlikes` | `dummy_post_likes(database_file_path: str)` | Insert user–post reactions |
 | `apibackend.usersapiendpoint` | `users_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy profiles |
 | `apibackend.postsapiendpoint` | `posts_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy posts with engagement details |
 | `apibackend.reactionsapiendpoint` | `reactions_api_endpoint(database_file_path: str, post_id: str, reaction_status: str)` | Retrieve names of users with a selected legacy reaction |
@@ -173,7 +173,7 @@ FOLLOWERS_COUNT=100
 POST_COUNT=10
 ```
 
-These are the values in `.env.example`, not the fallback defaults in `main.py`. `USER_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POST_COUNT` is parsed but has no effect while post generation remains disabled.
+These are the values in `.env.example`, not the fallback defaults in `main.py`. `USER_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POST_COUNT` controls how many post records are generated.
 
 ### 3. Preserve an existing database if needed
 
@@ -240,7 +240,7 @@ The initializer uses `CREATE TABLE IF NOT EXISTS`. It creates missing tables but
 | --- | --- | --- | --- |
 | `USER_COUNT` | `10` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
 | `FOLLOWERS_COUNT` | `100` | `int(...)` | Number of random follow-generation attempts; read immediately before calling the follow generator |
-| `POST_COUNT` | `100` | `int(...)` | Loaded; post-generation invocation is commented out |
+| `POST_COUNT` | `100` | `int(...)` | Number of post records to generate |
 
 Existing process environment variables take precedence over `.env` values under the default `load_dotenv()` behavior. `.env.example` overrides the fallbacks with 100 users, 100 follow attempts, and 10 posts. No positive-range validation is implemented for these counts. Use at least two users for meaningful follow generation; zero users with positive follow attempts produces an error, while one user produces no follows.
 
@@ -422,15 +422,15 @@ With zero users, positive attempts fail during random selection. With one user, 
 
 The text is random word-based content, not guaranteed to be semantically coherent. This function writes to the current `posts` table.
 
-### Reactions: `post_like_map()`
+### Reactions: `dummy_post_likes()`
 
-The function creates an **exhaustive user–post reaction matrix**, not a sparse engagement sample:
+The function creates an **exhaustive user–post reaction matrix**:
 
 ```text
 reaction_count = number_of_posts × number_of_users
 ```
 
-It randomly selects pairs, tracks already selected pairs in an in-memory set, and continues until every possible pair has been inserted into legacy `post_like_map`. Each pair independently receives either `'Like'` or `'DisLiKe'`.
+It randomly selects pairs, tracks already selected pairs in an in-memory set, and continues until every possible pair has been inserted into the `likes` table. Each pair independently receives either `'Like'` or `'Dislike'`.
 
 For a compatible legacy database containing 10 profiles and 100 generated posts, one complete author/reaction generation pass produces:
 
@@ -688,7 +688,7 @@ The post query demonstrates the current table and reaction names; it is not an a
 | Identifier length check fails | Current user/post IDs and relationship IDs must be exactly 12 characters, not eight. |
 | `no such table: post_details`, `post_to_user_map`, or `post_like_map` | A legacy module is running against the current schema. Those tables are not created by `db_table_create()`. |
 | `no such column: user_age` | The legacy user query expects an age field in `profiles`; the current schema stores birth-date components instead. |
-| Reaction argument `Dislike` is rejected | The legacy helper accepts exactly `Like` and `DisLiKe`; the current table accepts `Like` and `Dislike`. |
+| Reaction argument `Dislike` is rejected | The legacy helper accepts exactly `Like` and `DisLiKe` via `dummy_post_likes`; the current table accepts `Like` and `Dislike`. |
 | `Database File Does Not Exist` with a success status | This is the query helpers' missing-file convention. Verify the supplied path and initialize the intended database first. |
 | `unable to open database file` | Check directory permissions and paths. Direct initializer calls require the parent directory to exist; read-only inspection requires an existing database. |
 | Configuration parsing reports an invalid integer | `USER_COUNT`, `FOLLOWERS_COUNT`, and `POST_COUNT` are parsed with `int()`. Follow-count parsing happens after database reset and account/profile generation; invalid input can leave those records without follows and still exit zero. Use integer values and inspect console errors. |

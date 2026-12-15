@@ -24,7 +24,7 @@ if __name__ == '__main__':
         from dummydatageneration.dummyusersgenerator import dummy_users_generator
         from dummydatageneration.dummyfollowersgeneration import dummy_followers_generation
         from dummydatageneration.dummypostsgenerator import dummy_posts_generator
-        from dummydatageneration.postlikemap import post_like_map
+        from dummydatageneration.dummypostlikes import dummy_post_likes
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S3] - {str(error)}')
 
@@ -90,13 +90,13 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
 
-    # # Calling "post_like_map" Function:S12
-    # try:
-    #     post_like_map_backend_response = post_like_map(database_file_path = str(database_file_path))
-    #     if post_like_map_backend_response['status'] == 'ERROR':
-    #         print(f"ERROR - [{post_like_map_backend_response['file_name']}:{post_like_map_backend_response['step']}] - {post_like_map_backend_response['message']}")
-    #         sys.exit(1)
-    #     elif post_like_map_backend_response['status'] == 'SUCCESS':
-    #         print(f"SUCCESS - {post_like_map_backend_response['message']}")
-    # except Exception as error:
-    #     print(f'ERROR - [Dummy-Data-Create:S12] - {str(error)}')
+    # Calling "dummy_post_likes" Function:S12
+    try:
+        dummy_post_likes_backend_response = dummy_post_likes(database_file_path = str(database_file_path))
+        if dummy_post_likes_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{dummy_post_likes_backend_response['file_name']}:{dummy_post_likes_backend_response['step']}] - {dummy_post_likes_backend_response['message']}")
+            sys.exit(1)
+        elif dummy_post_likes_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {dummy_post_likes_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Dummy-Data-Create:S12] - {str(error)}')
