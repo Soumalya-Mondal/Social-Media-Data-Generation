@@ -81,8 +81,7 @@ Social-Media-Data-Generation/
 │   ├── dbtablecreate.py             # Current six-table SQLite schema
 │   ├── dummyusersgenerator.py       # Current account and profile generator
 │   ├── dummyfollowersgeneration.py  # Current directed-follow generator
-│   ├── dummypostsgenerator.py       # Legacy post-content generator
-│   ├── posttousermapping.py         # Legacy post-author relationship generator
+│   ├── dummypostsgenerator.py       # Post-content generator
 │   └── postlikemap.py               # Legacy exhaustive reaction generator
 ├── apibackend/
 │   ├── usersapiendpoint.py          # Legacy profile query helper
@@ -110,8 +109,7 @@ All public functions below return `dict[str, str]` using the [shared response co
 | `dummydatageneration.dbtablecreate` | `db_table_create(database_file_path: str)` | Create the current schema |
 | `dummydatageneration.dummyusersgenerator` | `dummy_users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
 | `dummydatageneration.dummyfollowersgeneration` | `dummy_followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
-| `dummydatageneration.dummypostsgenerator` | `dummy_posts_generator(database_file_path: str, post_count: int)` | Insert legacy post records |
-| `dummydatageneration.posttousermapping` | `post_to_user_mapping(database_file_path: str)` | Insert legacy author mappings |
+| `dummydatageneration.dummypostsgenerator` | `dummy_posts_generator(database_file_path: str, post_count: int)` | Insert post records |
 | `dummydatageneration.postlikemap` | `post_like_map(database_file_path: str)` | Insert legacy user–post reactions |
 | `apibackend.usersapiendpoint` | `users_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy profiles |
 | `apibackend.postsapiendpoint` | `posts_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy posts with engagement details |
@@ -412,20 +410,17 @@ With zero users, positive attempts fail during random selection. With one user, 
 
 ### Posts: `dummy_posts_generator()`
 
-- Generates unique 12-character post IDs, checking for collisions in `post_details`.
+- Generates unique 12-character post IDs, checking for collisions in `posts`.
+- Fetches all `user_id` values from the `users` table and returns an error if none exist.
+- Assigns each post to a randomly selected `user_id`.
 - Builds each title from **10–20 Faker words**, then capitalizes it.
 - Builds each body from **3–5 paragraphs**, each containing **50–100 Faker words**.
 - Appends a period to each paragraph and separates paragraphs with two newline characters.
-- Stores a time-zone-aware `Asia/Kolkata` ISO 8601 timestamp as `post_inserted_at`.
+- Randomly selects `post_visibility` from `'public'`, `'followers'`, or `'private'`.
+- Stores a time-zone-aware `Asia/Kolkata` ISO 8601 timestamp as `row_created_at`.
 - Commits after the post insertion loop.
 
-The text is random word-based content, not guaranteed to be semantically coherent. This function writes to legacy `post_details`, which the current initializer does not create.
-
-### Authors: `post_to_user_mapping()`
-
-The function loads all profile IDs and all legacy post IDs, selects one user for each post using `secrets.choice()`, and inserts the relationships into `post_to_user_map` with `row_inserted_at` timestamps.
-
-Posts may share an author, and some users may receive no posts. If posts exist but there are no profiles, random author selection fails. The current schema represents this relationship directly in `posts.user_id`, rather than in a mapping table.
+The text is random word-based content, not guaranteed to be semantically coherent. This function writes to the current `posts` table.
 
 ### Reactions: `post_like_map()`
 
