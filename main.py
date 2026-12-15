@@ -80,16 +80,16 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
 
-    # # Calling "dummy_posts_generator" Function:S10
-    # try:
-    #     dummy_posts_generator_backend_response = dummy_posts_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
-    #     if dummy_posts_generator_backend_response['status'] == 'ERROR':
-    #         print(f"ERROR - [{dummy_posts_generator_backend_response['file_name']}:{dummy_posts_generator_backend_response['step']}] - {dummy_posts_generator_backend_response['message']}")
-    #         sys.exit(1)
-    #     elif dummy_posts_generator_backend_response['status'] == 'SUCCESS':
-    #         print(f"SUCCESS - {dummy_posts_generator_backend_response['message']}")
-    # except Exception as error:
-    #     print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
+    # Calling "dummy_posts_generator" Function:S10
+    try:
+        dummy_posts_generator_backend_response = dummy_posts_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
+        if dummy_posts_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{dummy_posts_generator_backend_response['file_name']}:{dummy_posts_generator_backend_response['step']}] - {dummy_posts_generator_backend_response['message']}")
+            sys.exit(1)
+        elif dummy_posts_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {dummy_posts_generator_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
 
     # # Calling "post_to_user_mapping" Function:S11
     # try:

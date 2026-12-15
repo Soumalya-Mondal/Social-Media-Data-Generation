@@ -18,23 +18,33 @@ def dummy_posts_generator(database_file_path: str, post_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '2', 'message' : str(error)}
 
-    POST_ID_LENGTH = 12
-
     # Creating Faker Object:S3
     try:
         faker_object = Faker()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '3', 'message' : str(error)}
 
-    # Generating Random Post Data And Inserting Into "post_details" Table:S4
+    # Fetching All "user_id" From "users" Table:S4
     try:
         dummy_posts_generator_db_connection = sqlite3.connect(database_file_path_object)
         dummy_posts_generator_db_cursor = dummy_posts_generator_db_connection.cursor()
+        dummy_posts_generator_db_cursor.execute('SELECT user_id FROM users')
+        user_id_rows = dummy_posts_generator_db_cursor.fetchall()
 
+        if not user_id_rows:
+            dummy_posts_generator_db_connection.close()
+            return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '4', 'message' : 'No Users Found In "users" Table'}
+
+        user_id_list = [row[0] for row in user_id_rows]
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '4', 'message' : str(error)}
+
+    # Generating Random Post Data And Inserting Into "posts" Table:S5
+    try:
         for _ in range(post_count):
             while True:
-                generated_post_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(POST_ID_LENGTH))
-                dummy_posts_generator_db_cursor.execute('SELECT 1 FROM post_details WHERE post_id = ?', (generated_post_id,))
+                generated_post_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(12))
+                dummy_posts_generator_db_cursor.execute('SELECT 1 FROM posts WHERE post_id = ?', (generated_post_id,))
                 if dummy_posts_generator_db_cursor.fetchone() is None:
                     break
 
@@ -49,22 +59,26 @@ def dummy_posts_generator(database_file_path: str, post_count: int) -> dict[str,
             post_body = '\n\n'.join(post_body_paragraphs)
 
             dummy_posts_generator_db_cursor.execute('''
-                INSERT INTO post_details (
+                INSERT INTO posts (
                     post_id,
+                    user_id,
                     post_title,
                     post_body,
-                    post_inserted_at
-                ) VALUES (?, ?, ?, ?)
+                    post_visibility,
+                    row_created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
             ''', (
                 generated_post_id,
+                secrets.choice(user_id_list),
                 post_title,
                 post_body,
+                secrets.choice(['public', 'followers', 'private']),
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
         dummy_posts_generator_db_connection.commit()
         dummy_posts_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '5', 'message' : str(error)}
 
-    # Return Success:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Posts-Generator', 'step' : '5', 'message' : f'{post_count} Post(s) Generated And Inserted Successfully'}
+    # Return Success:S6
+    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Posts-Generator', 'step' : '6', 'message' : f'{post_count} Post(s) Generated And Inserted Successfully'}
