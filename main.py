@@ -23,7 +23,7 @@ if __name__ == '__main__':
         from dummydatageneration.dbtablecreate import db_table_create
         from dummydatageneration.dummyusersgenerator import dummy_users_generator
         from dummydatageneration.dummyfollowersgeneration import dummy_followers_generation
-        from dummydatageneration.randompostgenerator import random_post_generator
+        from dummydatageneration.dummypostsgenerator import dummy_posts_generator
         from dummydatageneration.posttousermapping import post_to_user_mapping
         from dummydatageneration.postlikemap import post_like_map
     except Exception as error:
@@ -80,14 +80,14 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Dummy-Data-Create:S8] - {str(error)}')
 
-    # # Calling "random_post_generator" Function:S10
+    # # Calling "dummy_posts_generator" Function:S10
     # try:
-    #     random_post_generator_backend_response = random_post_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
-    #     if random_post_generator_backend_response['status'] == 'ERROR':
-    #         print(f"ERROR - [{random_post_generator_backend_response['file_name']}:{random_post_generator_backend_response['step']}] - {random_post_generator_backend_response['message']}")
+    #     dummy_posts_generator_backend_response = dummy_posts_generator(database_file_path = str(database_file_path), post_count = int(POST_COUNT))
+    #     if dummy_posts_generator_backend_response['status'] == 'ERROR':
+    #         print(f"ERROR - [{dummy_posts_generator_backend_response['file_name']}:{dummy_posts_generator_backend_response['step']}] - {dummy_posts_generator_backend_response['message']}")
     #         sys.exit(1)
-    #     elif random_post_generator_backend_response['status'] == 'SUCCESS':
-    #         print(f"SUCCESS - {random_post_generator_backend_response['message']}")
+    #     elif dummy_posts_generator_backend_response['status'] == 'SUCCESS':
+    #         print(f"SUCCESS - {dummy_posts_generator_backend_response['message']}")
     # except Exception as error:
     #     print(f'ERROR - [Dummy-Data-Create:S10] - {str(error)}')
 

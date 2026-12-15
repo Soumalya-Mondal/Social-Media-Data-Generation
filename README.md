@@ -81,7 +81,7 @@ Social-Media-Data-Generation/
 │   ├── dbtablecreate.py             # Current six-table SQLite schema
 │   ├── dummyusersgenerator.py       # Current account and profile generator
 │   ├── dummyfollowersgeneration.py  # Current directed-follow generator
-│   ├── randompostgenerator.py       # Legacy post-content generator
+│   ├── dummypostsgenerator.py       # Legacy post-content generator
 │   ├── posttousermapping.py         # Legacy post-author relationship generator
 │   └── postlikemap.py               # Legacy exhaustive reaction generator
 ├── apibackend/
@@ -110,7 +110,7 @@ All public functions below return `dict[str, str]` using the [shared response co
 | `dummydatageneration.dbtablecreate` | `db_table_create(database_file_path: str)` | Create the current schema |
 | `dummydatageneration.dummyusersgenerator` | `dummy_users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
 | `dummydatageneration.dummyfollowersgeneration` | `dummy_followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
-| `dummydatageneration.randompostgenerator` | `random_post_generator(database_file_path: str, post_count: int)` | Insert legacy post records |
+| `dummydatageneration.dummypostsgenerator` | `dummy_posts_generator(database_file_path: str, post_count: int)` | Insert legacy post records |
 | `dummydatageneration.posttousermapping` | `post_to_user_mapping(database_file_path: str)` | Insert legacy author mappings |
 | `dummydatageneration.postlikemap` | `post_like_map(database_file_path: str)` | Insert legacy user–post reactions |
 | `apibackend.usersapiendpoint` | `users_api_endpoint(database_file_path: str)` | Retrieve up to 100 random legacy profiles |
@@ -410,7 +410,7 @@ The loop is committed once, and the success message reports the **actual inserte
 
 With zero users, positive attempts fail during random selection. With one user, every attempt is skipped because there is no other account to follow. Existing database pairs are not loaded into the in-memory set, so repeated direct calls can fail on the unique-pair constraint. Negative counts are not rejected; their loops make no attempts.
 
-### Posts: `random_post_generator()`
+### Posts: `dummy_posts_generator()`
 
 - Generates unique 12-character post IDs, checking for collisions in `post_details`.
 - Builds each title from **10–20 Faker words**, then capitalizes it.

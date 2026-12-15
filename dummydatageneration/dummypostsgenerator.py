@@ -1,5 +1,5 @@
-# Define "random_post_generator" Function
-def random_post_generator(database_file_path: str, post_count: int) -> dict[str, str]:
+# Define "dummy_posts_generator" Function
+def dummy_posts_generator(database_file_path: str, post_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -10,13 +10,13 @@ def random_post_generator(database_file_path: str, post_count: int) -> dict[str,
         import secrets
         import string
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-Post-Generator', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-Post-Generator', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '2', 'message' : str(error)}
 
     POST_ID_LENGTH = 12
 
@@ -24,18 +24,18 @@ def random_post_generator(database_file_path: str, post_count: int) -> dict[str,
     try:
         faker_object = Faker()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-Post-Generator', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '3', 'message' : str(error)}
 
     # Generating Random Post Data And Inserting Into "post_details" Table:S4
     try:
-        random_post_generator_db_connection = sqlite3.connect(database_file_path_object)
-        random_post_generator_db_cursor = random_post_generator_db_connection.cursor()
+        dummy_posts_generator_db_connection = sqlite3.connect(database_file_path_object)
+        dummy_posts_generator_db_cursor = dummy_posts_generator_db_connection.cursor()
 
         for _ in range(post_count):
             while True:
                 generated_post_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(POST_ID_LENGTH))
-                random_post_generator_db_cursor.execute('SELECT 1 FROM post_details WHERE post_id = ?', (generated_post_id,))
-                if random_post_generator_db_cursor.fetchone() is None:
+                dummy_posts_generator_db_cursor.execute('SELECT 1 FROM post_details WHERE post_id = ?', (generated_post_id,))
+                if dummy_posts_generator_db_cursor.fetchone() is None:
                     break
 
             # Generate Random Post Title Text
@@ -48,7 +48,7 @@ def random_post_generator(database_file_path: str, post_count: int) -> dict[str,
                 post_body_paragraphs.append(post_paragraph)
             post_body = '\n\n'.join(post_body_paragraphs)
 
-            random_post_generator_db_cursor.execute('''
+            dummy_posts_generator_db_cursor.execute('''
                 INSERT INTO post_details (
                     post_id,
                     post_title,
@@ -61,10 +61,10 @@ def random_post_generator(database_file_path: str, post_count: int) -> dict[str,
                 post_body,
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
-        random_post_generator_db_connection.commit()
-        random_post_generator_db_connection.close()
+        dummy_posts_generator_db_connection.commit()
+        dummy_posts_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Random-Post-Generator', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Dummy-Posts-Generator', 'step' : '4', 'message' : str(error)}
 
     # Return Success:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Random-Post-Generator', 'step' : '5', 'message' : f'{post_count} Post(s) Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Dummy-Posts-Generator', 'step' : '5', 'message' : f'{post_count} Post(s) Generated And Inserted Successfully'}
