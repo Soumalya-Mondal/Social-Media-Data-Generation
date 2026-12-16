@@ -1,5 +1,5 @@
 # Define "create_dummy_records" Function
-def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[str, str]:
+def create_dummy_records(database_file_path: str, env_file_path: str) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         import sys
@@ -9,16 +9,16 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '1', 'message' : str(error)}
 
-    # Creating Parent Folder Path Object And Env File Path Object:S2
+    # Creating Database File Path Object And ".env" File Path Object:S2
     try:
-        parent_folder_path_object = Path(parent_folder_path)
+        database_file_path_object = Path(database_file_path)
         env_file_path_object = Path(env_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '2', 'message' : str(error)}
 
     # Appending System Path & Importing User-Define Function:S3
     try:
-        sys.path.append(str(parent_folder_path_object))
+        sys.path.append(str(database_file_path_object.parent.parent))
         from createrecords.supportscripts.dbtablecreate import db_table_create
         from createrecords.supportscripts.usersgenerator import users_generator
         from createrecords.supportscripts.followersgeneration import followers_generation
@@ -40,23 +40,22 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
 
     # Define Folder & File Path:S5
     try:
-        database_folder_path = Path(parent_folder_path_object) / 'database'
+        database_folder_path = Path(database_file_path_object).parent
         database_folder_path.mkdir(parents = True, exist_ok = True)
-        database_file_path = Path(database_folder_path) / 'DummySocialMedia.db'
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '5', 'message' : str(error)}
 
     # Removing Existing Database File If Present:S6
     try:
-        if database_file_path.exists():
-            database_file_path.unlink()
-            print(f'SUCCESS - Existing Database File Removed: {database_file_path}')
+        if database_file_path_object.exists():
+            database_file_path_object.unlink()
+            print(f'SUCCESS - Existing Database File Removed: {database_file_path_object}')
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '6', 'message' : str(error)}
 
     # Calling "db_table_create" Function:S7
     try:
-        db_table_create_backend_response = db_table_create(database_file_path = str(database_file_path))
+        db_table_create_backend_response = db_table_create(database_file_path = str(database_file_path_object))
         if db_table_create_backend_response['status'] == 'ERROR':
             return {'status' : 'ERROR', 'file_name' : db_table_create_backend_response['file_name'], 'step' : db_table_create_backend_response['step'], 'message' : db_table_create_backend_response['message']}
         elif db_table_create_backend_response['status'] == 'SUCCESS':
@@ -66,7 +65,7 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
 
     # Calling "users_generator" Function:S8
     try:
-        users_generator_backend_response = users_generator(database_file_path = str(database_file_path), user_count = int(USERS_COUNT))
+        users_generator_backend_response = users_generator(database_file_path = str(database_file_path_object), user_count = int(USERS_COUNT))
         if users_generator_backend_response['status'] == 'ERROR':
             return {'status' : 'ERROR', 'file_name' : users_generator_backend_response['file_name'], 'step' : users_generator_backend_response['step'], 'message' : users_generator_backend_response['message']}
         elif users_generator_backend_response['status'] == 'SUCCESS':
@@ -76,7 +75,7 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
 
     # Calling "followers_generation" Function:S9
     try:
-        followers_generation_backend_response = followers_generation(database_file_path = str(database_file_path), followers_count = int(FOLLOWERS_COUNT))
+        followers_generation_backend_response = followers_generation(database_file_path = str(database_file_path_object), followers_count = int(FOLLOWERS_COUNT))
         if followers_generation_backend_response['status'] == 'ERROR':
             return {'status' : 'ERROR', 'file_name' : followers_generation_backend_response['file_name'], 'step' : followers_generation_backend_response['step'], 'message' : followers_generation_backend_response['message']}
         elif followers_generation_backend_response['status'] == 'SUCCESS':
@@ -86,7 +85,7 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
 
     # Calling "posts_generator" Function:S10
     try:
-        posts_generator_backend_response = posts_generator(database_file_path = str(database_file_path), post_count = int(POSTS_COUNT))
+        posts_generator_backend_response = posts_generator(database_file_path = str(database_file_path_object), post_count = int(POSTS_COUNT))
         if posts_generator_backend_response['status'] == 'ERROR':
             return {'status' : 'ERROR', 'file_name' : posts_generator_backend_response['file_name'], 'step' : posts_generator_backend_response['step'], 'message' : posts_generator_backend_response['message']}
         elif posts_generator_backend_response['status'] == 'SUCCESS':
@@ -96,7 +95,7 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
 
     # Calling "post_likes" Function:S11
     try:
-        post_likes_backend_response = post_likes(database_file_path = str(database_file_path))
+        post_likes_backend_response = post_likes(database_file_path = str(database_file_path_object))
         if post_likes_backend_response['status'] == 'ERROR':
             return {'status' : 'ERROR', 'file_name' : post_likes_backend_response['file_name'], 'step' : post_likes_backend_response['step'], 'message' : post_likes_backend_response['message']}
         elif post_likes_backend_response['status'] == 'SUCCESS':
@@ -106,7 +105,7 @@ def create_dummy_records(parent_folder_path: str, env_file_path: str) -> dict[st
 
     # Calling "comments_generator" Function:S12
     try:
-        comments_generator_backend_response = comments_generator(database_file_path = str(database_file_path), comment_count = int(COMMENTS_COUNT))
+        comments_generator_backend_response = comments_generator(database_file_path = str(database_file_path_object), comment_count = int(COMMENTS_COUNT))
         if comments_generator_backend_response['status'] == 'ERROR':
             return {'status' : 'ERROR', 'file_name' : comments_generator_backend_response['file_name'], 'step' : comments_generator_backend_response['step'], 'message' : comments_generator_backend_response['message']}
         elif comments_generator_backend_response['status'] == 'SUCCESS':
