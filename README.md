@@ -1,16 +1,16 @@
 # Social Media Data Generation
 
-**A Python and SQLite toolkit for generating synthetic social-media datasets and exploring relational data models.**
+**A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and exploring relational data models.**
 
-The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
+The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. A small Flask application generates the dataset at startup and serves a JSON welcome response. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
 > [!IMPORTANT]
-> Running `createrecords/createdummyrecords.py` creates six tables and runs every generator: accounts and profiles, follows, posts with authors, one reaction for every user–post pair, and comments. This is a local dataset generator, not a REST API. `app.py` is empty, and `apiendpoint/` currently contains no implementation. Although the project metadata mentions querying records as JSON, no JSON query-helper or API modules are currently included.
+> **Start the application with `uv run --locked app.py` from the repository root.** It calls `create_dummy_records()` to create six tables and run every generator before starting Flask. The only implemented HTTP endpoint is `GET /`, which returns a welcome message—not database records. `apiendpoint/` remains empty, and no dataset-query endpoints or built-in JSON query helpers are included. Running `createrecords/createdummyrecords.py` directly does nothing; it only defines the orchestration function.
 
 > [!WARNING]
-> **Running `createrecords/createdummyrecords.py` deletes the existing `database/DummySocialMedia.db` before recreating it.** Back up any data you need to retain before running the entry point.
+> **Every startup of `app.py` attempts to delete and recreate `database/DummySocialMedia.db`.** Calling `create_dummy_records()` directly performs the same reset beneath the supplied parent folder. Back up any data you need to retain before starting the application or calling the function.
 
 ## Contents
 
@@ -19,6 +19,7 @@ The project combines a relational social-media schema with generators for fictio
 - [Requirements and technology stack](#requirements-and-technology-stack)
 - [Installation and quick start](#installation-and-quick-start)
 - [Configuration](#configuration)
+- [HTTP home endpoint](#http-home-endpoint)
 - [Database Table Schema](#database-table-schema)
 - [Data-generation modules](#data-generation-modules)
 - [Response contract and error handling](#response-contract-and-error-handling)
@@ -30,22 +31,23 @@ The project combines a relational social-media schema with generators for fictio
 
 ## Overview
 
-The codebase has two main responsibilities:
+The codebase has three main responsibilities:
 
 1. **Schema initialization:** create tables for accounts, profiles, follows, posts, reactions, and comments.
 2. **Synthetic data generation:** populate accounts, profiles, follows, posts with authorship and visibility, positive/negative reactions, and comments.
+3. **Application startup and HTTP response:** run the generation pipeline, then start a Flask development server with a JSON welcome route.
 
 ### Current implementation status
 
 | Component | Status |
 | --- | --- |
-| `createrecords/createdummyrecords.py` | Runnable entry point that resets the database and executes the complete generation pipeline |
+| `createrecords/createdummyrecords.py` | Defines `create_dummy_records(parent_folder_path, env_file_path)` to reset the database and execute the complete generation pipeline |
 | `createrecords/supportscripts/*.py` | Six reusable modules for schema creation and record generation |
-| `app.py` | Empty placeholder; running it does not generate data or start a server |
-| `apiendpoint/` | Empty local directory; no routes, request handlers, or API server are implemented |
-| JSON output | Available through the manual SQLite query/export example below, not a built-in application feature |
+| `app.py` | Executable Flask application; generates records at startup and serves `GET /` |
+| `apiendpoint/` | Empty local directory; the home route is defined in `app.py`, not here |
+| JSON output | Welcome response from `GET /`; dataset export requires a manual SQLite query such as the example below |
 
-All six stages are enabled in `createrecords/createdummyrecords.py`, in the following order:
+`create_dummy_records()` calls all six stages in the following order, stopping when a stage returns an error:
 
 | Stage | Function | Behavior |
 | --- | --- | --- |
@@ -73,7 +75,8 @@ With positive user/post counts and non-negative follow/comment counts, a success
 
 ```mermaid
 flowchart TD
-    A[Run createrecords/createdummyrecords.py from the repository root] --> B[Load .env and parse all four generation counts]
+    A[Run app.py from the repository root] --> A1[Create Flask app and call create_dummy_records]
+    A1 --> B[Load the supplied .env file and parse all four generation counts]
     B --> C[Create the database directory]
     C --> D[Delete DummySocialMedia.db if it exists]
     D --> E[Call db_table_create]
@@ -84,18 +87,22 @@ flowchart TD
     I --> J[Generate posts with authors and visibility]
     J --> K[Generate a Like or Dislike for every user–post pair]
     K --> L[Generate comments for random user–post pairs]
+    L --> M[Return generation success and print the final result]
+    M --> N[Start Flask on port 5000 and serve GET /]
 ```
 
-The entry point prints a result for schema creation, user/profile generation, follow generation, post generation, reaction generation, and comment generation, in that order. Each post stores its author directly in `posts.user_id`; there is no separate author-mapping stage.
+The diagram shows a successful startup. `create_dummy_records()` prints each successful stage and returns a final result dictionary. `app.py` prints that result, then starts Flask. A returned generation error stops the remaining generators, but **does not prevent `app.py` from attempting to start the server**. The welcome endpoint is therefore not a database-readiness check.
+
+Each post stores its author directly in `posts.user_id`; there is no separate author-mapping stage.
 
 ### Repository layout
 
 ```text
 Social-Media-Data-Generation/
-├── app.py                          # Empty application placeholder
+├── app.py                          # Generate records, then start Flask with GET /
 ├── apiendpoint/                    # Empty local API placeholder directory
 ├── createrecords/
-│   ├── createdummyrecords.py        # Reset database and run every generation stage
+│   ├── createdummyrecords.py        # Callable create_dummy_records() orchestration
 │   └── supportscripts/
 │       ├── dbtablecreate.py         # Six-table SQLite schema
 │       ├── usersgenerator.py        # Accounts and matching profiles
@@ -118,7 +125,7 @@ Social-Media-Data-Generation/
 
 The tree includes local placeholders and runtime-generated paths: `DummySocialMedia.db` does not exist until generation runs, and Git does not preserve empty directories such as `apiendpoint/` on their own.
 
-`createrecords/` and `createrecords/supportscripts/` have no `__init__.py` files; Python imports them as namespace packages when the repository root is on `sys.path`. Run the documented commands from the repository root. The entry point explicitly adds the current working directory to `sys.path` for its imports.
+`createrecords/` and `createrecords/supportscripts/` have no `__init__.py` files; Python imports them as namespace packages when the repository root is on `sys.path`. Run the documented commands from the repository root. `app.py` adds the current working directory to `sys.path`; `create_dummy_records()` also adds its supplied parent folder before importing the support modules.
 
 ### Function reference
 
@@ -126,6 +133,7 @@ All public functions below return `dict[str, str]` using the [shared response co
 
 | Module | Function signature | Responsibility |
 | --- | --- | --- |
+| `createrecords.createdummyrecords` | `create_dummy_records(parent_folder_path: str, env_file_path: str)` | Load counts, reset `database/DummySocialMedia.db` under the parent folder, and run all six stages |
 | `createrecords.supportscripts.dbtablecreate` | `db_table_create(database_file_path: str)` | Create the current schema |
 | `createrecords.supportscripts.usersgenerator` | `users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
 | `createrecords.supportscripts.followersgeneration` | `followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
@@ -135,7 +143,7 @@ All public functions below return `dict[str, str]` using the [shared response co
 
 For direct calls, initialize the schema and generate accounts/profiles before posts, then generate reactions and comments. Follow generation only depends on accounts. The generators do not initialize missing tables for you. See the [programmatic generation example](#alternative-generate-a-separate-dataset-programmatically) for a complete sequence that preserves the main database.
 
-The six support scripts only define functions; executing one directly does not call its generator. Import and call the relevant function instead. Importing `createrecords.createdummyrecords` also does not run the pipeline, because execution is guarded by `if __name__ == '__main__'`.
+`createrecords/createdummyrecords.py` and the six support scripts only define functions; importing or executing any of these files directly does not run generation. Import and call the relevant function instead. Only `app.py` contains an `if __name__ == '__main__'` launch block. Its Flask object and route are defined inside that block, so it is not currently exposed as an importable Flask CLI/WSGI application.
 
 ## Requirements and technology stack
 
@@ -155,6 +163,7 @@ SQLite is accessed through Python's standard-library `sqlite3` module; no separa
 | --- | --- | --- | --- |
 | `argon2-cffi` | `>=25.1.0` | `25.1.0` | Password hashing in the account generator |
 | `faker` | `>=40.69.0` | `40.69.0` | Fictional names, emails, birth dates, addresses, bios, post text, and comments |
+| `flask` | `>=3.1.3` | `3.1.3` | Development HTTP server and JSON home response |
 | `python-dotenv` | `>=1.2.4` | `1.2.4` | Load configuration from `.env` |
 
 Standard-library modules provide filesystem access, SQLite connections, cryptographically strong random selection, timestamps, and time-zone conversion.
@@ -210,11 +219,11 @@ POSTS_COUNT=100
 COMMENTS_COUNT=1000
 ```
 
-These values match both `.env.example` and the fallback defaults in `createrecords/createdummyrecords.py`. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. Reactions have no separate count setting: every user reacts to every post, so these values produce **20,000 reaction rows** and **1,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow and comment counts may be zero.
+These values match both `.env.example` and the fallback defaults in `create_dummy_records()`. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. Reactions have no separate count setting: every user reacts to every post, so these values produce **20,000 reaction rows** and **1,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow and comment counts may be zero.
 
 ### 3. Preserve an existing database if needed
 
-If `database/DummySocialMedia.db` already exists and contains data you want to keep, copy it before running the entry point. For example, with database connections closed and a backup filename that does not already exist:
+If `database/DummySocialMedia.db` already exists and contains data you want to keep, copy it before starting the application or calling the orchestration function. For example, with database connections closed and a backup filename that does not already exist:
 
 ```bash
 cp database/DummySocialMedia.db database/DummySocialMedia.backup.db
@@ -222,24 +231,24 @@ cp database/DummySocialMedia.db database/DummySocialMedia.backup.db
 
 Do not run this copy command when there is no existing database. Backups inside `database/` are also ignored by Git.
 
-### 4. Generate the dataset
+### 4. Start the application and generate the dataset
 
 > **Destructive operation:** this command replaces `database/DummySocialMedia.db` if it exists.
 
 ```bash
-uv run --locked createrecords/createdummyrecords.py
+uv run --locked app.py
 ```
 
-Alternatively, execute the same entry point as a module from the repository root:
+Alternatively, execute the application as a module from the repository root:
 
 ```bash
-uv run --locked python -m createrecords.createdummyrecords
+uv run --locked python -m app
 ```
 
-Both commands run the same destructive reset and generation sequence. `app.py` is **not** the data-generation entry point.
+Both commands run the same destructive reset and generation sequence, then start the Flask development server. Visit `http://127.0.0.1:5000/` after startup; press **Ctrl+C** in the terminal to stop the server. Generation happens before the server starts accepting requests, not on each HTTP request.
 
 > [!CAUTION]
-> The generator has **no command-line argument parser, help mode, or dry-run mode**. Adding flags such as `--help` or `--dry-run` does not bypass execution and can still delete the existing database. Configure counts through `.env` or process environment variables, or use the separate-database examples below.
+> `app.py` has **no command-line argument parser, help mode, or dry-run mode**. Adding flags such as `--help` or `--dry-run` does not bypass startup and can still delete the existing database. Configure counts through `.env` or process environment variables, or use the separate-database examples below.
 
 With the example configuration and no existing database, a successful run prints:
 
@@ -250,11 +259,12 @@ SUCCESS - <actual-follow-count> Follower(s) Generated And Inserted Successfully
 SUCCESS - 100 Post(s) Generated And Inserted Successfully
 SUCCESS - 20000 Post Like(s) Generated And Inserted Successfully
 SUCCESS - 1000 Comment(s) Generated And Inserted Successfully
+SUCCESS - Dummy Records Created Successfully
 ```
 
 `<actual-follow-count>` is a placeholder for the number of inserted follow pairs. Duplicate samples are skipped, so this may be less than `FOLLOWERS_COUNT`. Existing environment variables or a different `.env` can also change the counts.
 
-If a database already existed, its removal is reported before those messages:
+Flask startup messages follow the generation results. If a database already existed, its removal is reported before those messages:
 
 ```text
 SUCCESS - Existing Database File Removed: <repository-root>/database/DummySocialMedia.db
@@ -267,17 +277,43 @@ The resulting database contains six application tables. With the example configu
 For a quicker first run on a POSIX shell, override all four counts for that command without editing `.env`:
 
 ```bash
-USERS_COUNT=5 FOLLOWERS_COUNT=6 POSTS_COUNT=3 COMMENTS_COUNT=8 uv run --locked createrecords/createdummyrecords.py
+USERS_COUNT=5 FOLLOWERS_COUNT=6 POSTS_COUNT=3 COMMENTS_COUNT=8 uv run --locked app.py
 ```
 
-A successful run produces 5 accounts, 5 profiles, up to 6 follows, 3 posts, 15 reactions, and 8 comments. These process environment values take precedence over `.env`.
+A successful run produces 5 accounts, 5 profiles, up to 6 follows, 3 posts, 15 reactions, and 8 comments, then starts Flask. These process environment values take precedence over `.env`.
 
 > [!WARNING]
 > A smaller run still **replaces `database/DummySocialMedia.db`**. It is not a dry run. To preserve that database, use a separate database path as shown below.
 
+### Alternative: generate records without starting Flask
+
+Call `create_dummy_records()` explicitly when you only need the dataset. The following command uses the repository root and its `.env` file, runs the complete pipeline, prints the final result, and exits without starting a server.
+
+> [!WARNING]
+> This example still **replaces `database/DummySocialMedia.db`**. To isolate a full-pipeline run, supply a different writable `parent_folder_path`; the database will be created at `<parent_folder_path>/database/DummySocialMedia.db`. Keep the repository root importable and supply the desired configuration file through `env_file_path`.
+
+```bash
+uv run --locked python - <<'PY'
+from pathlib import Path
+
+from createrecords.createdummyrecords import create_dummy_records
+
+root = Path.cwd()
+result = create_dummy_records(
+    parent_folder_path=str(root),
+    env_file_path=str(root / ".env"),
+)
+print(f'{result["status"]} - {result["message"]}')
+if result["status"] != "SUCCESS":
+    raise SystemExit(1)
+PY
+```
+
+The nonzero exit on failure is provided by this example, not by `create_dummy_records()` itself. Running `uv run --locked createrecords/createdummyrecords.py` or `uv run --locked python -m createrecords.createdummyrecords` only loads the function definition and does not generate records.
+
 ### Alternative: initialize a separate database programmatically
 
-Unlike `createrecords/createdummyrecords.py`, `db_table_create()` does **not** delete an existing database or generate any records. The caller must create the parent directory first.
+Unlike `create_dummy_records()`, `db_table_create()` does **not** delete an existing database or generate any records. The caller must create the parent directory first.
 
 ```python
 from pathlib import Path
@@ -335,11 +371,11 @@ print(f"Dataset saved to: {database_path.resolve()}")
 PY
 ```
 
-The sample database has the same 5-user/3-post/8-comment counts as the smaller entry-point run. Direct calls do not perform the entry point's database reset, and a failed stage can leave a partial sample database. To inspect this sample with the commands below, substitute `sample_social_media.db` for `DummySocialMedia.db`.
+The sample database has the same 5-user/3-post/8-comment counts as the smaller application run. Direct support-function calls do not perform the orchestration function's database reset, and a failed stage can leave a partial sample database. To inspect this sample with the commands below, substitute `sample_social_media.db` for `DummySocialMedia.db`.
 
 ## Configuration
 
-`createrecords/createdummyrecords.py` calls `load_dotenv()` and then reads the following environment variables:
+`create_dummy_records()` calls `load_dotenv(dotenv_path=env_file_path)` using the supplied configuration path, then reads the following environment variables. `app.py` passes `<current-working-directory>/.env`:
 
 | Variable | Default | Parsing | Current effect |
 | --- | --- | --- | --- |
@@ -348,23 +384,48 @@ The sample database has the same 5-user/3-post/8-comment counts as the smaller e
 | `POSTS_COUNT` | `100` | `int(...)` | Number of post records to generate |
 | `COMMENTS_COUNT` | `1000` | `int(...)` | Number of comment records to generate |
 
-All four counts are parsed together before database initialization. Existing process environment variables take precedence over `.env` values under the default `load_dotenv()` behavior. `.env.example` provides 200 users, 50 follow attempts, 100 posts, and 1,000 comments. No positive-range validation is implemented for these counts. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows.
+All four counts are parsed together before database initialization. An invalid integer returns an `ERROR` at step `"4"` before directory creation or database deletion. Existing process environment variables take precedence over values in the supplied `.env` file under the default `load_dotenv()` behavior. A missing `.env` is not itself an error; process values and fallback defaults still apply. `.env.example` provides 200 users, 50 follow attempts, 100 posts, and 1,000 comments. No positive-range validation is implemented for these counts. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows.
 
-Zero or negative user/post counts do not provide a supported schema-only mode for `createrecords/createdummyrecords.py`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `COMMENTS_COUNT=0` skips comment inserts, but the comment generator still checks its user/post prerequisites. Negative follow/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
+Zero or negative user/post counts do not provide a supported schema-only mode for `create_dummy_records()`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `COMMENTS_COUNT=0` skips comment inserts, but the comment generator still checks its user/post prerequisites. Negative follow/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
 
 Other settings are currently defined in code:
 
 | Setting | Current value or behavior |
 | --- | --- |
-| Main database location | `Path.cwd() / "database" / "DummySocialMedia.db"` |
-| Database reset policy | Delete the existing file on every entry-point run |
+| Database location | `<parent_folder_path>/database/DummySocialMedia.db`; `app.py` supplies `Path.cwd()` as the parent |
+| Database reset policy | Delete the existing file on every orchestration call that reaches the reset stage |
+| Flask bind address and port | `0.0.0.0:5000` (all network interfaces); use `http://127.0.0.1:5000/` locally |
+| Flask debug and reloader settings | `debug=True`, `use_reloader=False` |
 | Generated timestamp time zone | `Asia/Kolkata`; ISO 8601 text with a `+05:30` offset |
 | Generated user/post identifier format | 12 characters from uppercase ASCII letters and digits |
 | Generated profile birth-year range | `1900`–`2024`, inclusive; the upper bound is hard-coded |
 | Comment text generation | `Faker.text(max_nb_chars=300)` |
 | Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, reactions, and comment user/post selection; Faker for synthetic content |
 
-There is no environment variable for the database path, random seed, or time zone. Functions accept a database path directly, but the entry point derives its path from the **current working directory**, not the location of `createrecords/createdummyrecords.py`.
+There is no project-defined environment variable for the database path, random seed, time zone, Flask host, or Flask port. Support functions accept a database path directly; `create_dummy_records()` accepts the parent folder and `.env` path. `app.py` derives both paths from the **current working directory**, not its script location. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
+
+## HTTP home endpoint
+
+After starting `app.py`, request the home route from another terminal:
+
+```bash
+curl http://127.0.0.1:5000/
+```
+
+| Method | Path | Successful response |
+| --- | --- | --- |
+| `GET` | `/` | HTTP `200` with a JSON welcome message |
+
+```json
+{
+  "status": "SUCCESS",
+  "message": "Welcome To Social Media Data Generation API"
+}
+```
+
+The route's exception handler returns `{"status": "ERROR", "message": "<error text>"}` with HTTP `500`. It does not query SQLite, return generated records, trigger regeneration, or report whether startup generation succeeded. There are no user, post, follow, reaction, or comment endpoints yet.
+
+The application uses Flask's **development server**, with debug mode enabled and the automatic reloader disabled. Disabling the reloader avoids its extra startup execution, but manually restarting the application still resets the database. The server binds to all interfaces; keep it restricted to a trusted local development environment and do not expose the debugger to untrusted networks.
 
 ## Database Table Schema
 
@@ -479,7 +540,7 @@ There is no unique user–post constraint on comments, so a user may have multip
 ## Data-generation modules
 
 > [!NOTE]
-> All generators below target the six-table schema and are enabled in `createrecords/createdummyrecords.py`. Accounts and profiles are generated together; posts store authorship directly, without a separate author-mapping generator. Counts and distributions describe successful calls on a fresh database unless otherwise stated.
+> All generators below target the six-table schema and are called by `create_dummy_records()`. Accounts and profiles are generated together; posts store authorship directly, without a separate author-mapping generator. Counts and distributions describe successful calls on a fresh database unless otherwise stated.
 
 ### Accounts and profiles: `users_generator()`
 
@@ -564,7 +625,7 @@ The generator does not enforce post visibility, account status, follow relations
 
 ## Response contract and error handling
 
-The schema initializer and all generator functions return the same four string-valued fields:
+`create_dummy_records()`, the schema initializer, and all generator functions return the same four string-valued fields. The HTTP home response is separate and contains only `status` and `message`:
 
 | Field | Meaning |
 | --- | --- |
@@ -572,6 +633,17 @@ The schema initializer and all generator functions return the same four string-v
 | `file_name` | Logical component identifier, such as `"DB-Table-Create"` |
 | `step` | Numbered processing stage, represented as a string |
 | `message` | Success description or error message |
+
+Example complete-pipeline success response:
+
+```json
+{
+  "status": "SUCCESS",
+  "file_name": "Create-Dummy-Records",
+  "step": "13",
+  "message": "Dummy Records Created Successfully"
+}
+```
 
 Example schema-creation response:
 
@@ -599,8 +671,9 @@ Important behavior:
 
 - Functions catch exceptions at numbered stages and usually return error dictionaries rather than propagating those exceptions.
 - These are ordinary Python dictionaries, not JSON strings or HTTP responses. The JSON blocks above only illustrate their contents.
-- `createrecords/createdummyrecords.py` exits with code `1` and stops later stages when the schema initializer or a generator returns an `ERROR` response.
-- Other entry-point exception handlers print an error and may continue execution. A zero process exit code alone is not sufficient proof that every intended stage completed.
+- `create_dummy_records()` returns immediately on an exception or a generator's `ERROR` response, stopping later stages. Generator errors retain the original `file_name`, `step`, and `message`; orchestration errors use `file_name: "Create-Dummy-Records"`. The function does not call `sys.exit()`.
+- `app.py` prints returned generation errors as `ERROR - [<file_name>:<step>] - <message>` but still proceeds to route registration and attempts to start Flask. Its other setup exception handlers also print errors rather than implementing consistent fail-fast startup. Check generation logs and database contents; neither a welcome response nor a process exit code proves the dataset was generated successfully.
+- Invalid integer configuration returns an orchestration error at step `"4"` before the database reset. Errors after deletion may leave an empty or partially populated replacement database.
 - Schema creation uses separate connections and commits for each table, so it is not one atomic transaction. A later failure can leave a partially initialized database.
 - Accounts are committed before profile generation, and there is no pipeline-wide rollback. A failure in a later stage does not undo previously committed stages.
 - Stage numbers are diagnostic labels, not a stable interface. In particular, the comment insertion block is labeled `S6` in the source but currently returns `step: "5"` on an insertion exception; read the component and message together when diagnosing errors.
@@ -609,10 +682,11 @@ Important behavior:
 
 ### Read-only Python inspection
 
-After running `createrecords/createdummyrecords.py`, use this command to verify table counts and SQLite integrity without changing the database or accidentally creating a missing file:
+After a successful `app.py` startup or an explicit `create_dummy_records()` call, use this command to verify table counts and SQLite integrity without changing the database or accidentally creating a missing file. If the application is running, use another terminal from the repository root:
 
 ```bash
 uv run --locked python - <<'PY'
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 
@@ -620,7 +694,7 @@ database_path = Path("database/DummySocialMedia.db").resolve()
 database_uri = f"{database_path.as_uri()}?mode=ro"
 tables = ("users", "profiles", "follows", "posts", "likes", "comments")
 
-with sqlite3.connect(database_uri, uri=True) as connection:
+with closing(sqlite3.connect(database_uri, uri=True)) as connection:
     for table in tables:
         count = connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         print(f"{table}: {count} row(s)")
@@ -629,7 +703,7 @@ with sqlite3.connect(database_uri, uri=True) as connection:
 PY
 ```
 
-With positive user/post counts and non-negative follow/comment counts, a successful fresh entry-point run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `USERS_COUNT × POSTS_COUNT` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example`, the counts are 200 users, 200 profiles, up to 50 follows, 100 posts, 20,000 reactions, and 1,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
+With positive user/post counts and non-negative follow/comment counts, a successful fresh full-pipeline run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `USERS_COUNT × POSTS_COUNT` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example`, the counts are 200 users, 200 profiles, up to 50 follows, 100 posts, 20,000 reactions, and 1,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
 
 ### Optional SQLite CLI inspection
 
@@ -653,7 +727,7 @@ PRAGMA foreign_key_check;
 
 ### Queries for the current schema
 
-After a successful `createrecords/createdummyrecords.py` run with positive user/post counts, these queries return generated account/profile information, posts with authors and reaction counts, and follow counts. The comment query returns records when `COMMENTS_COUNT > 0`.
+After a successful full-pipeline run with positive user/post counts, these queries return generated account/profile information, posts with authors and reaction counts, and follow counts. The comment query returns records when `COMMENTS_COUNT > 0`.
 
 **Account and profile information:**
 
@@ -728,6 +802,7 @@ The project has no built-in JSON query helper, but Python's standard library can
 
 ```bash
 uv run --locked python - <<'PY'
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -735,7 +810,7 @@ import sqlite3
 database_path = Path("database/DummySocialMedia.db").resolve()
 database_uri = f"{database_path.as_uri()}?mode=ro"
 
-with sqlite3.connect(database_uri, uri=True) as connection:
+with closing(sqlite3.connect(database_uri, uri=True)) as connection:
     connection.row_factory = sqlite3.Row
     rows = connection.execute("""
         SELECT u.user_id, u.user_email, p.user_name
@@ -753,22 +828,26 @@ PY
 
 | Symptom | Explanation and next step |
 | --- | --- |
-| Running `app.py` produces no output or database | The file is empty. Run `uv run --locked createrecords/createdummyrecords.py` from the repository root to generate data; no API server is currently implemented. |
-| Running a support script produces no output | Support scripts define functions but do not call them. Use the programmatic generation example or the full entry point. |
+| Running `createrecords/createdummyrecords.py` or a support script produces no output | These files only define functions. Start the application with `uv run --locked app.py`, or import and call `create_dummy_records()` or the support functions explicitly. |
+| Flask takes time to become reachable after starting `app.py` | The complete generation pipeline runs before the server starts. Argon2 hashing and the exhaustive reaction matrix can be expensive; use the smaller trial counts and wait for Flask's startup messages. |
+| `GET /` returns only a welcome message | This is the only implemented HTTP endpoint. Use the SQLite inspection/export examples for records; dataset-query routes are not implemented. |
+| Flask starts despite a generation error | `app.py` logs the error but still attempts to start the server. Fix the reported component/stage and inspect the database before trusting the dataset. A new startup can reset it again. |
+| `flask --app app run` cannot find an application | The Flask object is created inside `app.py`'s main block, not at import time. Use `uv run --locked app.py`; no importable WSGI application is currently provided. |
+| Server startup reports that port 5000 is in use | Stop the conflicting service, or change the explicit port in `app.py` if needed. The project provides no command-line or environment setting for the server port. |
 | `ModuleNotFoundError: No module named 'createrecords'` | Run from the repository root so the namespace package can be imported. The script uses the current working directory for import setup and the database location. |
-| `--help` or `--dry-run` unexpectedly runs generation | There is no argument parser or preview mode. Those flags are not interpreted, and the entry point can still reset the database. Use a separate fresh database for a non-destructive trial. |
-| `comments` is empty after `uv run createrecords/createdummyrecords.py` | Expected only when no inserts were requested or generation did not complete. Verify `COMMENTS_COUNT` and console errors; with a positive count, a successful full run generates comments. |
-| `posts` or `likes` is empty after `uv run createrecords/createdummyrecords.py` | Not expected after a successful run with positive user/post counts. Both generators are enabled; inspect console errors, `USERS_COUNT`, and `POSTS_COUNT`. Earlier failures stop later stages when returned as `ERROR` responses. |
+| `--help` or `--dry-run` unexpectedly runs generation | `app.py` has no argument parser or preview mode. Those flags are not interpreted, and application startup can still reset the database. Use a separate fresh database for a non-destructive trial. |
+| `comments` is empty after starting `app.py` or calling `create_dummy_records()` | Expected only when no inserts were requested or generation did not complete. Verify `COMMENTS_COUNT` and console errors; with a positive count, a successful full run generates comments. |
+| `posts` or `likes` is empty after starting `app.py` or calling `create_dummy_records()` | Not expected after a successful run with positive user/post counts. Both generators are called; inspect console errors, `USERS_COUNT`, and `POSTS_COUNT`. Earlier failures stop later generation stages. |
 | `users` or `profiles` are empty after a run | Check the console for errors and verify `USERS_COUNT`. Zero or negative user counts create no new accounts. A schema-only `db_table_create()` call never inserts data. |
 | Fewer follows than `FOLLOWERS_COUNT` | The count is an attempt budget. Duplicate pairs are skipped without retries; self-follows are excluded. |
 | Follow generation reports `Cannot choose from an empty sequence` | There are no accounts to sample. Generate users first; `FOLLOWERS_COUNT=0` skips follow attempts but does not bypass the full pipeline's user/post prerequisites. For a schema-only database, call `db_table_create()` directly. |
-| Post generation reports `No Users Found In "users" Table` | Generate accounts and matching profiles first, or use a positive `USERS_COUNT` in `createrecords/createdummyrecords.py`. The post generator checks for users even when `POSTS_COUNT=0`. |
-| Reaction generation reports `No Posts Found In "posts" Table` | Generate posts first. In `createrecords/createdummyrecords.py`, use a positive `POSTS_COUNT`; zero or negative values generate no posts and the reaction stage returns an error. |
+| Post generation reports `No Users Found In "users" Table` | Generate accounts and matching profiles first, or use a positive `USERS_COUNT` for the full pipeline. The post generator checks for users even when `POSTS_COUNT=0`. |
+| Reaction generation reports `No Posts Found In "posts" Table` | Generate posts first. For the full pipeline, use a positive `POSTS_COUNT`; zero or negative values generate no posts and the reaction stage returns an error. |
 | Reaction generation reports `No Users Found In "users" Table` | The reaction generator requires both posts and users. For direct calls, initialize the schema and generate accounts/profiles and posts before reactions. |
 | Comment generation reports `No Posts Found In "posts" Table` or `No Users Found In "users" Table` | Generate accounts, matching profiles, and posts first. Both tables must contain records even when `COMMENTS_COUNT=0`. |
 | Some posts have no comments, or a user comments on the same post repeatedly | Expected: comment pairs are sampled independently with replacement. `COMMENTS_COUNT` is a total row count, not a per-post or per-user quota. |
 | Direct generator reruns fail with a unique-constraint error | User generation retries profiles for all existing accounts; follow and reaction generation do not check existing database pairs. These functions are not idempotent. Use a separate fresh database for experiments rather than rerunning against data you need to keep. |
-| Previous database records disappear | The entry point intentionally unlinks the database before initialization. Restore a backup if available; preserve a copy before future runs. |
+| Previous database records disappear | `create_dummy_records()` intentionally unlinks the database before initialization, including when called during `app.py` startup. Restore a backup if available; preserve a copy before future runs. |
 | `cannot INSERT into generated column "user_name"` | Manual or older code is supplying a generated column. Omit `user_name`; the current user generator already does this. |
 | `NOT NULL constraint failed: ...row_created_at` | All current tables require an explicit timestamp; there is no timestamp default. |
 | Identifier length check fails | Current user/post IDs and relationship IDs must be exactly 12 characters, not eight. |
@@ -776,8 +855,8 @@ PY
 | `no such column: user_age` in a custom query | The schema stores birth-day, birth-month, and birth-year fields instead of a stored age. Update the query to use the current profile columns. |
 | A manually inserted reaction fails its status check | Use exactly `Like` or `Dislike`, matching the case-sensitive schema values. |
 | `unable to open database file` | Check directory permissions and paths. Direct initializer calls require the parent directory to exist; read-only inspection requires an existing database. |
-| Configuration parsing reports an invalid integer | All four counts are parsed with `int()` before database reset. The exception handler prints an error but does not explicitly stop the entry point, so later stages may still run or replace the database. Use integer values and inspect console errors and table counts. |
-| `ModuleNotFoundError` for Faker, dotenv, or Argon2 | Run `uv sync --locked`, then execute through `uv run` from the repository root. |
+| Configuration parsing reports an invalid integer | All four counts are parsed with `int()` before database reset. `create_dummy_records()` returns an `ERROR` at step `"4"` without deleting the database or running generators; `app.py` may still start Flask. Use integer values and retry only after backing up data you need. |
+| `ModuleNotFoundError` for Flask, Faker, dotenv, or Argon2 | Run `uv sync --locked`, then execute through `uv run` from the repository root. |
 | Python version cannot satisfy the project | Install the selected interpreter with `uv python install 3.15`; the project declares Python `>=3.15`. |
 | Generated-column schema creation fails on an old SQLite build | Inspect `sqlite3.sqlite_version` and use SQLite 3.31.0 or newer. |
 | `ZoneInfoNotFoundError` for `Asia/Kolkata` | Install IANA time-zone data for the system or supply the Python `tzdata` package. It is not an unconditional project dependency; the lockfile includes it through Faker only on Windows. |
@@ -787,7 +866,8 @@ PY
 ### Security and data handling
 
 - **Development data only:** fictional records and demo password hashes are not a production account system. The account generator's password input is the user ID, not an independently chosen secret.
-- **No authentication or authorization:** there is no login flow, permission layer, visibility enforcement, or HTTP service.
+- **No authentication or authorization:** the Flask welcome endpoint has no login flow, permission layer, or visibility enforcement. No endpoints expose database records yet.
+- **Development server only:** `app.py` enables Flask debug mode and binds to `0.0.0.0:5000`. Do not expose its debugger or development server to untrusted networks or use this configuration in production.
 - **Local storage:** SQLite files and backups are not encrypted by this application. Git ignore rules prevent routine tracking, not local access or accidental disclosure.
 - **Declared versus enforced relationships:** enable `PRAGMA foreign_keys = ON` on every relevant connection in any future integration that needs referential integrity. Setting it once in a separate SQLite shell does not change the application's connections.
 - **Parameterized record values:** generator inserts use bound parameters for values. Generated text is not HTML sanitization; downstream interfaces must still handle content appropriately.
@@ -801,17 +881,18 @@ PY
 - **Comments scale with the requested count:** comment generation performs one insert per requested row. It does not deduplicate user–post pairs or guarantee an even distribution across posts.
 - **No reproducible seed interface:** `secrets`-based identifiers and selections, Faker content, and randomly salted hashes vary between runs. Seeding Faker alone would not make the full dataset deterministic.
 - **No coordinated pipeline transaction:** each function manages its own database work, and accounts are committed before profiles. Error paths do not consistently guarantee connection cleanup, and the code does not provide a pipeline-wide rollback, migration system, or retry policy.
-- **Reruns are not incremental orchestration:** `createrecords/createdummyrecords.py` resets the database. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post and comment generation append new rows. Neither mode implements a resumable seeding workflow.
+- **Reruns are not incremental orchestration:** each `create_dummy_records()` call that reaches the reset stage replaces the database, including application restarts. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post and comment generation append new rows. Neither mode implements a resumable seeding workflow.
 
 ## Development notes
 
-The repository currently contains no automated test suite, configured CI workflow, or HTTP-server dependency. `app.py` and `apiendpoint/` are placeholders, not functioning application or API components. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path.
+The repository currently contains no automated test suite or configured CI workflow. Flask is a direct dependency, and `app.py` implements startup generation and the home route; `apiendpoint/` remains empty. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path.
 
 Known implementation limitations include:
 
 - No application-level foreign-key enabling, count-range validation, reset confirmation, pipeline-wide transaction, or resumable generation.
 - Attempt-based follows and exhaustive reactions, rather than configurable relationship-density targets.
-- No threaded comments, visibility-aware sampling, query-helper module, or HTTP layer.
+- No threaded comments, visibility-aware sampling, query-helper module, or dataset-query HTTP endpoints.
+- No importable Flask application factory/WSGI object, production-server configuration, or fail-fast handling of generation errors during application startup.
 
 The examples in this README do not change those behaviors; they show how to use and inspect the existing implementation.
 

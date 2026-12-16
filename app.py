@@ -52,6 +52,6 @@ if __name__ == '__main__':
 
     # Starting Flask Application:S8
     try:
-        flask_app.run(host = '0.0.0.0', port = 5000, debug = True, use_reloader = True)
+        flask_app.run(host = '0.0.0.0', port = 5000, debug = True, use_reloader = False)
     except Exception as error:
         print(f'ERROR - [App:S8] - {str(error)}')
