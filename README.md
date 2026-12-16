@@ -7,10 +7,10 @@ The project combines a relational social-media schema with generators for fictio
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
 > [!IMPORTANT]
-> Running `main.py` creates six tables and runs every generator: accounts and profiles, follows, posts with authors, one reaction for every user–post pair, and comments. This is a local dataset generator, not a REST API. Although the project metadata mentions querying records as JSON, no JSON query-helper or API modules are currently included.
+> Running `datagenerator/createdummydata.py` creates six tables and runs every generator: accounts and profiles, follows, posts with authors, one reaction for every user–post pair, and comments. This is a local dataset generator, not a REST API. `app.py` is empty, and `apiendpoint/` currently contains no implementation. Although the project metadata mentions querying records as JSON, no JSON query-helper or API modules are currently included.
 
 > [!WARNING]
-> **Running `main.py` deletes the existing `database/DummySocialMedia.db` before recreating it.** Back up any data you need to retain before running the entry point.
+> **Running `datagenerator/createdummydata.py` deletes the existing `database/DummySocialMedia.db` before recreating it.** Back up any data you need to retain before running the entry point.
 
 ## Contents
 
@@ -35,7 +35,17 @@ The codebase has two main responsibilities:
 1. **Schema initialization:** create tables for accounts, profiles, follows, posts, reactions, and comments.
 2. **Synthetic data generation:** populate accounts, profiles, follows, posts with authorship and visibility, positive/negative reactions, and comments.
 
-All six stages are enabled in `main.py`, in the following order:
+### Current implementation status
+
+| Component | Status |
+| --- | --- |
+| `datagenerator/createdummydata.py` | Runnable entry point that resets the database and executes the complete generation pipeline |
+| `datagenerator/supportscripts/*.py` | Six reusable modules for schema creation and record generation |
+| `app.py` | Empty placeholder; running it does not generate data or start a server |
+| `apiendpoint/` | Empty local directory; no routes, request handlers, or API server are implemented |
+| JSON output | Available through the manual SQLite query/export example below, not a built-in application feature |
+
+All six stages are enabled in `datagenerator/createdummydata.py`, in the following order:
 
 | Stage | Function | Behavior |
 | --- | --- | --- |
@@ -63,7 +73,7 @@ With positive user/post counts and non-negative follow/comment counts, a success
 
 ```mermaid
 flowchart TD
-    A[Run main.py from the repository root] --> B[Load .env and parse all four generation counts]
+    A[Run datagenerator/createdummydata.py from the repository root] --> B[Load .env and parse all four generation counts]
     B --> C[Create the database directory]
     C --> D[Delete DummySocialMedia.db if it exists]
     D --> E[Call db_table_create]
@@ -82,17 +92,21 @@ The entry point prints a result for schema creation, user/profile generation, fo
 
 ```text
 Social-Media-Data-Generation/
-├── main.py                         # Reset database and run every generation stage
-├── dummydatageneration/
-│   ├── dbtablecreate.py             # Six-table SQLite schema
-│   ├── usersgenerator.py            # Accounts and matching profiles
-│   ├── followersgeneration.py       # Directed follow relationships
-│   ├── postsgenerator.py            # Posts, authorship, and visibility
-│   ├── postlikes.py                 # Exhaustive Like/Dislike reactions
-│   └── commentsgenerator.py         # Randomly assigned comments
+├── app.py                          # Empty application placeholder
+├── apiendpoint/                    # Empty local API placeholder directory
+├── datagenerator/
+│   ├── createdummydata.py           # Reset database and run every generation stage
+│   └── supportscripts/
+│       ├── dbtablecreate.py         # Six-table SQLite schema
+│       ├── usersgenerator.py        # Accounts and matching profiles
+│       ├── followersgeneration.py   # Directed follow relationships
+│       ├── postsgenerator.py        # Posts, authorship, and visibility
+│       ├── postlikes.py             # Exhaustive Like/Dislike reactions
+│       └── commentsgenerator.py     # Randomly assigned comments
 ├── database/
-│   └── DummySocialMedia.db          # Runtime database; directory ignored by Git
+│   └── DummySocialMedia.db          # Created by the generator; ignored by Git
 ├── .env.example                    # Example generation counts
+├── .gitignore                      # Excludes local configuration and generated files
 ├── .python-version                 # Python interpreter selection: 3.15
 ├── pyproject.toml                  # Project metadata and direct dependencies
 ├── uv.lock                         # Locked dependency resolution
@@ -102,20 +116,26 @@ Social-Media-Data-Generation/
 
 `.env`, `.venv/`, Python bytecode, and the `database/` directory are excluded from version control by `.gitignore`.
 
+The tree includes local placeholders and runtime-generated paths: `DummySocialMedia.db` does not exist until generation runs, and Git does not preserve empty directories such as `apiendpoint/` on their own.
+
+`datagenerator/` and `datagenerator/supportscripts/` have no `__init__.py` files; Python imports them as namespace packages when the repository root is on `sys.path`. Run the documented commands from the repository root. The entry point explicitly adds the current working directory to `sys.path` for its imports.
+
 ### Function reference
 
 All public functions below return `dict[str, str]` using the [shared response contract](#response-contract-and-error-handling).
 
 | Module | Function signature | Responsibility |
 | --- | --- | --- |
-| `dummydatageneration.dbtablecreate` | `db_table_create(database_file_path: str)` | Create the current schema |
-| `dummydatageneration.usersgenerator` | `users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
-| `dummydatageneration.followersgeneration` | `followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
-| `dummydatageneration.postsgenerator` | `posts_generator(database_file_path: str, post_count: int)` | Insert post records |
-| `dummydatageneration.postlikes` | `post_likes(database_file_path: str)` | Insert user–post reactions |
-| `dummydatageneration.commentsgenerator` | `comments_generator(database_file_path: str, comment_count: int)` | Insert comments for randomly selected posts and users |
+| `datagenerator.supportscripts.dbtablecreate` | `db_table_create(database_file_path: str)` | Create the current schema |
+| `datagenerator.supportscripts.usersgenerator` | `users_generator(database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
+| `datagenerator.supportscripts.followersgeneration` | `followers_generation(database_file_path: str, followers_count: int)` | Attempt random, non-self follow relationships |
+| `datagenerator.supportscripts.postsgenerator` | `posts_generator(database_file_path: str, post_count: int)` | Insert post records |
+| `datagenerator.supportscripts.postlikes` | `post_likes(database_file_path: str)` | Insert user–post reactions |
+| `datagenerator.supportscripts.commentsgenerator` | `comments_generator(database_file_path: str, comment_count: int)` | Insert comments for randomly selected posts and users |
 
 For direct calls, initialize the schema and generate accounts/profiles before posts, then generate reactions and comments. Follow generation only depends on accounts. The generators do not initialize missing tables for you. See the [programmatic generation example](#alternative-generate-a-separate-dataset-programmatically) for a complete sequence that preserves the main database.
+
+The six support scripts only define functions; executing one directly does not call its generator. Import and call the relevant function instead. Importing `datagenerator.createdummydata` also does not run the pipeline, because execution is guarded by `if __name__ == '__main__'`.
 
 ## Requirements and technology stack
 
@@ -190,7 +210,7 @@ POSTS_COUNT=100
 COMMENTS_COUNT=1000
 ```
 
-These values match both `.env.example` and the fallback defaults in `main.py`. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. Reactions have no separate count setting: every user reacts to every post, so these values produce **20,000 reaction rows** and **1,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow and comment counts may be zero.
+These values match both `.env.example` and the fallback defaults in `datagenerator/createdummydata.py`. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. Reactions have no separate count setting: every user reacts to every post, so these values produce **20,000 reaction rows** and **1,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow and comment counts may be zero.
 
 ### 3. Preserve an existing database if needed
 
@@ -207,8 +227,19 @@ Do not run this copy command when there is no existing database. Backups inside 
 > **Destructive operation:** this command replaces `database/DummySocialMedia.db` if it exists.
 
 ```bash
-uv run --locked main.py
+uv run --locked datagenerator/createdummydata.py
 ```
+
+Alternatively, execute the same entry point as a module from the repository root:
+
+```bash
+uv run --locked python -m datagenerator.createdummydata
+```
+
+Both commands run the same destructive reset and generation sequence. `app.py` is **not** the data-generation entry point.
+
+> [!CAUTION]
+> The generator has **no command-line argument parser, help mode, or dry-run mode**. Adding flags such as `--help` or `--dry-run` does not bypass execution and can still delete the existing database. Configure counts through `.env` or process environment variables, or use the separate-database examples below.
 
 With the example configuration and no existing database, a successful run prints:
 
@@ -236,7 +267,7 @@ The resulting database contains six application tables. With the example configu
 For a quicker first run on a POSIX shell, override all four counts for that command without editing `.env`:
 
 ```bash
-USERS_COUNT=5 FOLLOWERS_COUNT=6 POSTS_COUNT=3 COMMENTS_COUNT=8 uv run --locked main.py
+USERS_COUNT=5 FOLLOWERS_COUNT=6 POSTS_COUNT=3 COMMENTS_COUNT=8 uv run --locked datagenerator/createdummydata.py
 ```
 
 A successful run produces 5 accounts, 5 profiles, up to 6 follows, 3 posts, 15 reactions, and 8 comments. These process environment values take precedence over `.env`.
@@ -246,12 +277,12 @@ A successful run produces 5 accounts, 5 profiles, up to 6 follows, 3 posts, 15 r
 
 ### Alternative: initialize a separate database programmatically
 
-Unlike `main.py`, `db_table_create()` does **not** delete an existing database or generate any records. The caller must create the parent directory first.
+Unlike `datagenerator/createdummydata.py`, `db_table_create()` does **not** delete an existing database or generate any records. The caller must create the parent directory first.
 
 ```python
 from pathlib import Path
 
-from dummydatageneration.dbtablecreate import db_table_create
+from datagenerator.supportscripts.dbtablecreate import db_table_create
 
 database_path = Path("database/schema_preview.db")
 database_path.parent.mkdir(parents=True, exist_ok=True)
@@ -267,17 +298,18 @@ The initializer uses `CREATE TABLE IF NOT EXISTS`. It creates missing tables but
 
 ### Alternative: generate a separate dataset programmatically
 
-Run this from the repository root with `uv run --locked python -`, or save it to a Python file in the repository root and run it with uv. It generates a small dataset in `database/sample_social_media.db`, leaving `database/DummySocialMedia.db` untouched. It refuses to reuse an existing sample file because not all generators support safe reruns.
+Copy the complete command below into a POSIX shell from the repository root. It generates a small dataset in `database/sample_social_media.db`, leaving `database/DummySocialMedia.db` untouched. It refuses to reuse an existing sample file because not all generators support safe reruns. On other shells, save the Python code between the `PY` markers to a file in the repository root and execute it with `uv run --locked <filename>.py`.
 
-```python
+```bash
+uv run --locked python - <<'PY'
 from pathlib import Path
 
-from dummydatageneration.commentsgenerator import comments_generator
-from dummydatageneration.dbtablecreate import db_table_create
-from dummydatageneration.followersgeneration import followers_generation
-from dummydatageneration.postlikes import post_likes
-from dummydatageneration.postsgenerator import posts_generator
-from dummydatageneration.usersgenerator import users_generator
+from datagenerator.supportscripts.commentsgenerator import comments_generator
+from datagenerator.supportscripts.dbtablecreate import db_table_create
+from datagenerator.supportscripts.followersgeneration import followers_generation
+from datagenerator.supportscripts.postlikes import post_likes
+from datagenerator.supportscripts.postsgenerator import posts_generator
+from datagenerator.supportscripts.usersgenerator import users_generator
 
 database_path = Path("database/sample_social_media.db")
 database_path.parent.mkdir(parents=True, exist_ok=True)
@@ -300,13 +332,14 @@ for generator, options in stages:
         raise RuntimeError(result)
 
 print(f"Dataset saved to: {database_path.resolve()}")
+PY
 ```
 
 The sample database has the same 5-user/3-post/8-comment counts as the smaller entry-point run. Direct calls do not perform the entry point's database reset, and a failed stage can leave a partial sample database. To inspect this sample with the commands below, substitute `sample_social_media.db` for `DummySocialMedia.db`.
 
 ## Configuration
 
-`main.py` calls `load_dotenv()` and then reads the following environment variables:
+`datagenerator/createdummydata.py` calls `load_dotenv()` and then reads the following environment variables:
 
 | Variable | Default | Parsing | Current effect |
 | --- | --- | --- | --- |
@@ -317,7 +350,7 @@ The sample database has the same 5-user/3-post/8-comment counts as the smaller e
 
 All four counts are parsed together before database initialization. Existing process environment variables take precedence over `.env` values under the default `load_dotenv()` behavior. `.env.example` provides 200 users, 50 follow attempts, 100 posts, and 1,000 comments. No positive-range validation is implemented for these counts. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows.
 
-Zero or negative user/post counts do not provide a supported schema-only mode for `main.py`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `COMMENTS_COUNT=0` skips comment inserts, but the comment generator still checks its user/post prerequisites. Negative follow/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
+Zero or negative user/post counts do not provide a supported schema-only mode for `datagenerator/createdummydata.py`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `COMMENTS_COUNT=0` skips comment inserts, but the comment generator still checks its user/post prerequisites. Negative follow/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
 
 Other settings are currently defined in code:
 
@@ -331,11 +364,11 @@ Other settings are currently defined in code:
 | Comment text generation | `Faker.text(max_nb_chars=300)` |
 | Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, reactions, and comment user/post selection; Faker for synthetic content |
 
-There is no environment variable for the database path, random seed, or time zone. Functions accept a database path directly, but the entry point derives its path from the **current working directory**, not the location of `main.py`.
+There is no environment variable for the database path, random seed, or time zone. Functions accept a database path directly, but the entry point derives its path from the **current working directory**, not the location of `datagenerator/createdummydata.py`.
 
 ## Database Table Schema
 
-The schema in `dummydatageneration/dbtablecreate.py` separates account credentials from profile information and stores authorship directly on posts.
+The schema in `datagenerator/supportscripts/dbtablecreate.py` separates account credentials from profile information and stores authorship directly on posts.
 
 ### Relationship model
 
@@ -446,7 +479,7 @@ There is no unique user–post constraint on comments, so a user may have multip
 ## Data-generation modules
 
 > [!NOTE]
-> All generators below target the six-table schema and are enabled in `main.py`. Accounts and profiles are generated together; posts store authorship directly, without a separate author-mapping generator. Counts and distributions describe successful calls on a fresh database unless otherwise stated.
+> All generators below target the six-table schema and are enabled in `datagenerator/createdummydata.py`. Accounts and profiles are generated together; posts store authorship directly, without a separate author-mapping generator. Counts and distributions describe successful calls on a fresh database unless otherwise stated.
 
 ### Accounts and profiles: `users_generator()`
 
@@ -566,7 +599,7 @@ Important behavior:
 
 - Functions catch exceptions at numbered stages and usually return error dictionaries rather than propagating those exceptions.
 - These are ordinary Python dictionaries, not JSON strings or HTTP responses. The JSON blocks above only illustrate their contents.
-- `main.py` exits with code `1` and stops later stages when the schema initializer or a generator returns an `ERROR` response.
+- `datagenerator/createdummydata.py` exits with code `1` and stops later stages when the schema initializer or a generator returns an `ERROR` response.
 - Other entry-point exception handlers print an error and may continue execution. A zero process exit code alone is not sufficient proof that every intended stage completed.
 - Schema creation uses separate connections and commits for each table, so it is not one atomic transaction. A later failure can leave a partially initialized database.
 - Accounts are committed before profile generation, and there is no pipeline-wide rollback. A failure in a later stage does not undo previously committed stages.
@@ -576,7 +609,7 @@ Important behavior:
 
 ### Read-only Python inspection
 
-After running `main.py`, use this command to verify table counts and SQLite integrity without changing the database or accidentally creating a missing file:
+After running `datagenerator/createdummydata.py`, use this command to verify table counts and SQLite integrity without changing the database or accidentally creating a missing file:
 
 ```bash
 uv run --locked python - <<'PY'
@@ -620,7 +653,7 @@ PRAGMA foreign_key_check;
 
 ### Queries for the current schema
 
-After a successful `main.py` run with positive user/post counts, these queries return generated account/profile information, posts with authors and reaction counts, and follow counts. The comment query returns records when `COMMENTS_COUNT > 0`.
+After a successful `datagenerator/createdummydata.py` run with positive user/post counts, these queries return generated account/profile information, posts with authors and reaction counts, and follow counts. The comment query returns records when `COMMENTS_COUNT > 0`.
 
 **Account and profile information:**
 
@@ -720,13 +753,17 @@ PY
 
 | Symptom | Explanation and next step |
 | --- | --- |
-| `comments` is empty after `uv run main.py` | Expected only when no inserts were requested or generation did not complete. Verify `COMMENTS_COUNT` and console errors; with a positive count, a successful full run generates comments. |
-| `posts` or `likes` is empty after `uv run main.py` | Not expected after a successful run with positive user/post counts. Both generators are enabled; inspect console errors, `USERS_COUNT`, and `POSTS_COUNT`. Earlier failures stop later stages when returned as `ERROR` responses. |
+| Running `app.py` produces no output or database | The file is empty. Run `uv run --locked datagenerator/createdummydata.py` from the repository root to generate data; no API server is currently implemented. |
+| Running a support script produces no output | Support scripts define functions but do not call them. Use the programmatic generation example or the full entry point. |
+| `ModuleNotFoundError: No module named 'datagenerator'` | Run from the repository root so the namespace package can be imported. The script uses the current working directory for import setup and the database location. |
+| `--help` or `--dry-run` unexpectedly runs generation | There is no argument parser or preview mode. Those flags are not interpreted, and the entry point can still reset the database. Use a separate fresh database for a non-destructive trial. |
+| `comments` is empty after `uv run datagenerator/createdummydata.py` | Expected only when no inserts were requested or generation did not complete. Verify `COMMENTS_COUNT` and console errors; with a positive count, a successful full run generates comments. |
+| `posts` or `likes` is empty after `uv run datagenerator/createdummydata.py` | Not expected after a successful run with positive user/post counts. Both generators are enabled; inspect console errors, `USERS_COUNT`, and `POSTS_COUNT`. Earlier failures stop later stages when returned as `ERROR` responses. |
 | `users` or `profiles` are empty after a run | Check the console for errors and verify `USERS_COUNT`. Zero or negative user counts create no new accounts. A schema-only `db_table_create()` call never inserts data. |
 | Fewer follows than `FOLLOWERS_COUNT` | The count is an attempt budget. Duplicate pairs are skipped without retries; self-follows are excluded. |
 | Follow generation reports `Cannot choose from an empty sequence` | There are no accounts to sample. Generate users first; `FOLLOWERS_COUNT=0` skips follow attempts but does not bypass the full pipeline's user/post prerequisites. For a schema-only database, call `db_table_create()` directly. |
-| Post generation reports `No Users Found In "users" Table` | Generate accounts and matching profiles first, or use a positive `USERS_COUNT` in `main.py`. The post generator checks for users even when `POSTS_COUNT=0`. |
-| Reaction generation reports `No Posts Found In "posts" Table` | Generate posts first. In `main.py`, use a positive `POSTS_COUNT`; zero or negative values generate no posts and the reaction stage returns an error. |
+| Post generation reports `No Users Found In "users" Table` | Generate accounts and matching profiles first, or use a positive `USERS_COUNT` in `datagenerator/createdummydata.py`. The post generator checks for users even when `POSTS_COUNT=0`. |
+| Reaction generation reports `No Posts Found In "posts" Table` | Generate posts first. In `datagenerator/createdummydata.py`, use a positive `POSTS_COUNT`; zero or negative values generate no posts and the reaction stage returns an error. |
 | Reaction generation reports `No Users Found In "users" Table` | The reaction generator requires both posts and users. For direct calls, initialize the schema and generate accounts/profiles and posts before reactions. |
 | Comment generation reports `No Posts Found In "posts" Table` or `No Users Found In "users" Table` | Generate accounts, matching profiles, and posts first. Both tables must contain records even when `COMMENTS_COUNT=0`. |
 | Some posts have no comments, or a user comments on the same post repeatedly | Expected: comment pairs are sampled independently with replacement. `COMMENTS_COUNT` is a total row count, not a per-post or per-user quota. |
@@ -764,11 +801,11 @@ PY
 - **Comments scale with the requested count:** comment generation performs one insert per requested row. It does not deduplicate user–post pairs or guarantee an even distribution across posts.
 - **No reproducible seed interface:** `secrets`-based identifiers and selections, Faker content, and randomly salted hashes vary between runs. Seeding Faker alone would not make the full dataset deterministic.
 - **No coordinated pipeline transaction:** each function manages its own database work, and accounts are committed before profiles. Error paths do not consistently guarantee connection cleanup, and the code does not provide a pipeline-wide rollback, migration system, or retry policy.
-- **Reruns are not incremental orchestration:** `main.py` resets the database. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post and comment generation append new rows. Neither mode implements a resumable seeding workflow.
+- **Reruns are not incremental orchestration:** `datagenerator/createdummydata.py` resets the database. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post and comment generation append new rows. Neither mode implements a resumable seeding workflow.
 
 ## Development notes
 
-The repository currently contains no automated test suite, configured CI workflow, or HTTP-server dependency. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path.
+The repository currently contains no automated test suite, configured CI workflow, or HTTP-server dependency. `app.py` and `apiendpoint/` are placeholders, not functioning application or API components. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path.
 
 Known implementation limitations include:
 
