@@ -22,12 +22,12 @@ if __name__ == '__main__':
     # Appending System Path & Importing User-Define Function:S3
     try:
         sys.path.append(str(Path.cwd()))
-        from datagenerator.supportscripts.dbtablecreate import db_table_create
-        from datagenerator.supportscripts.usersgenerator import users_generator
-        from datagenerator.supportscripts.followersgeneration import followers_generation
-        from datagenerator.supportscripts.postsgenerator import posts_generator
-        from datagenerator.supportscripts.postlikes import post_likes
-        from datagenerator.supportscripts.commentsgenerator import comments_generator
+        from createrecords.supportscripts.dbtablecreate import db_table_create
+        from createrecords.supportscripts.usersgenerator import users_generator
+        from createrecords.supportscripts.followersgeneration import followers_generation
+        from createrecords.supportscripts.postsgenerator import posts_generator
+        from createrecords.supportscripts.postlikes import post_likes
+        from createrecords.supportscripts.commentsgenerator import comments_generator
     except Exception as error:
         print(f'ERROR - [Create-Dummy-Data:S3] - {str(error)}')
 
