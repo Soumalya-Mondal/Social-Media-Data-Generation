@@ -1,5 +1,5 @@
 # Define "get_users_route_function" Function
-def get_users_route_function(database_file_path: str, records_limit: int, requested_fields: list | None = None) -> dict:
+def get_users_route_function(dummy_database_file_path: str, records_limit: int, requested_fields: list | None = None) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -10,7 +10,7 @@ def get_users_route_function(database_file_path: str, records_limit: int, reques
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '2', 'message' : str(error)}
 
@@ -39,7 +39,7 @@ def get_users_route_function(database_file_path: str, records_limit: int, reques
 
     # Connecting To Database And Fetching User Details:S4
     try:
-        get_users_route_function_db_connection = sqlite3.connect(database_file_path_object)
+        get_users_route_function_db_connection = sqlite3.connect(dummy_database_file_path_object)
         get_users_route_function_db_cursor = get_users_route_function_db_connection.cursor()
         user_detail_rows = get_users_route_function_db_cursor.execute('''
             SELECT

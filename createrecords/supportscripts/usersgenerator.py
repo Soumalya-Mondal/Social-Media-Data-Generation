@@ -1,5 +1,5 @@
 # Define "users_generator" Function
-def users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
+def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -15,7 +15,7 @@ def users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '2', 'message' : str(error)}
 
@@ -36,7 +36,7 @@ def users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
 
     # Generating Random User Data And Inserting Into "users" Table:S4
     try:
-        users_generator_db_connection = sqlite3.connect(database_file_path_object)
+        users_generator_db_connection = sqlite3.connect(dummy_database_file_path_object)
         users_generator_db_cursor = users_generator_db_connection.cursor()
 
         for _ in range(user_count):
@@ -70,7 +70,7 @@ def users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
 
     # Fetching All user_ids From "users" Table:S5
     try:
-        fetch_users_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_users_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_users_db_cursor = fetch_users_db_connection.cursor()
         fetch_users_db_cursor.execute('SELECT user_id FROM users')
         fetched_user_id_list = [row[0] for row in fetch_users_db_cursor.fetchall()]
@@ -80,7 +80,7 @@ def users_generator(database_file_path: str, user_count: int) -> dict[str, str]:
 
     # Generating Random Profile Data And Inserting Into "profiles" Table:S6
     try:
-        profiles_insert_db_connection = sqlite3.connect(database_file_path_object)
+        profiles_insert_db_connection = sqlite3.connect(dummy_database_file_path_object)
         profiles_insert_db_cursor = profiles_insert_db_connection.cursor()
 
         for profile_user_id in fetched_user_id_list:

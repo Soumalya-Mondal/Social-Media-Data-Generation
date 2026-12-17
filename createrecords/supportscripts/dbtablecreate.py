@@ -1,5 +1,5 @@
 # Define "db_table_create" Function
-def db_table_create(database_file_path: str) -> dict[str, str]:
+def db_table_create(dummy_database_file_path: str, log_database_file_path: str) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -7,15 +7,35 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '1', 'message' : str(error)}
 
-    # Creating Database File Path Object:S2
+    # Creating Database File Path Object And Log File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
+        log_database_file_path_object = Path(log_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '2', 'message' : str(error)}
 
-    # Create "users" Table:S3
+    # Create "server_log" Table:S3
     try:
-        users_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        server_log_table_create_db_connection = sqlite3.connect(log_database_file_path_object)
+        server_log_table_create_db_connection.execute('''
+            CREATE TABLE IF NOT EXISTS server_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                method TEXT NOT NULL CHECK (method IN ('GET', 'POST')),
+                endpoint TEXT NOT NULL,
+                parameter TEXT NOT NULL,
+                status_code INTEGER NOT NULL CHECK (status_code IN (200, 400, 500)),
+                client_ip TEXT NOT NULL,
+                row_inserted_at TEXT NOT NULL
+            )
+        ''')
+        server_log_table_create_db_connection.commit()
+        server_log_table_create_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '3', 'message' : str(error)}
+
+    # Create "users" Table:S4
+    try:
+        users_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
         users_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,11 +50,11 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
         users_table_create_db_connection.commit()
         users_table_create_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '4', 'message' : str(error)}
 
-    # Create "profiles" Table:S4
+    # Create "profiles" Table:S5
     try:
-        profiles_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        profiles_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
         profiles_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS profiles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,11 +78,11 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
         profiles_table_create_db_connection.commit()
         profiles_table_create_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '5', 'message' : str(error)}
 
-    # Create "follows" Table:S5
+    # Create "follows" Table:S6
     try:
-        follows_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        follows_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
         follows_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS follows (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,11 +97,11 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
         follows_table_create_db_connection.commit()
         follows_table_create_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '6', 'message' : str(error)}
 
-    # Create "posts" Table:S6
+    # Create "posts" Table:S7
     try:
-        posts_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        posts_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
         posts_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS posts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -98,11 +118,11 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
         posts_table_create_db_connection.commit()
         posts_table_create_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '6', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '7', 'message' : str(error)}
 
-    # Create "likes" Table:S7
+    # Create "likes" Table:S8
     try:
-        likes_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        likes_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
         likes_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS likes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -118,11 +138,11 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
         likes_table_create_db_connection.commit()
         likes_table_create_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '7', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '8', 'message' : str(error)}
 
-    # Create "comments" Table:S8
+    # Create "comments" Table:S9
     try:
-        comments_table_create_db_connection = sqlite3.connect(database_file_path_object)
+        comments_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
         comments_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -137,7 +157,7 @@ def db_table_create(database_file_path: str) -> dict[str, str]:
         comments_table_create_db_connection.commit()
         comments_table_create_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '8', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '9', 'message' : str(error)}
 
-    # Return Success:S9
-    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '9', 'message' : 'Table Created Successfully'}
+    # Return Success:S10
+    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '10', 'message' : 'Table Created Successfully'}

@@ -1,5 +1,5 @@
 # Define "post_likes" Function
-def post_likes(database_file_path: str) -> dict[str, str]:
+def post_likes(dummy_database_file_path: str) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -12,13 +12,13 @@ def post_likes(database_file_path: str) -> dict[str, str]:
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '2', 'message' : str(error)}
 
     # Fetching All Post IDs From "posts" Table:S3
     try:
-        fetch_post_id_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_post_id_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_post_id_db_cursor = fetch_post_id_db_connection.cursor()
         fetch_post_id_db_cursor.execute('SELECT post_id FROM posts')
         post_id_list = [post_id_row[0] for post_id_row in fetch_post_id_db_cursor.fetchall()]
@@ -31,7 +31,7 @@ def post_likes(database_file_path: str) -> dict[str, str]:
 
     # Fetching All User IDs From "users" Table:S4
     try:
-        fetch_user_id_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_user_id_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_user_id_db_cursor = fetch_user_id_db_connection.cursor()
         fetch_user_id_db_cursor.execute('SELECT user_id FROM users')
         user_id_list = [user_id_row[0] for user_id_row in fetch_user_id_db_cursor.fetchall()]
@@ -44,7 +44,7 @@ def post_likes(database_file_path: str) -> dict[str, str]:
 
     # Generating Maximum Unique Random Post Like Data Into "likes" Table:S5
     try:
-        post_likes_insert_db_connection = sqlite3.connect(database_file_path_object)
+        post_likes_insert_db_connection = sqlite3.connect(dummy_database_file_path_object)
         post_likes_insert_db_cursor = post_likes_insert_db_connection.cursor()
         inserted_like_count = 0
         used_like_pair_set = set()

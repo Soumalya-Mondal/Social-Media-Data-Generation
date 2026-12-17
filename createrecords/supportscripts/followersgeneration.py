@@ -1,5 +1,5 @@
 # Define "followers_generation" Function
-def followers_generation(database_file_path: str, followers_count: int) -> dict[str, str]:
+def followers_generation(dummy_database_file_path: str, followers_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -12,13 +12,13 @@ def followers_generation(database_file_path: str, followers_count: int) -> dict[
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '2', 'message' : str(error)}
 
     # Fetching All user_ids From "users" Table:S3
     try:
-        fetch_users_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_users_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_users_db_cursor = fetch_users_db_connection.cursor()
         fetch_users_db_cursor.execute('SELECT user_id FROM users')
         fetched_user_id_list = [row[0] for row in fetch_users_db_cursor.fetchall()]
@@ -28,7 +28,7 @@ def followers_generation(database_file_path: str, followers_count: int) -> dict[
 
     # Generating Random Follow Relationships And Inserting Into "follows" Table:S4
     try:
-        followers_generation_db_connection = sqlite3.connect(database_file_path_object)
+        followers_generation_db_connection = sqlite3.connect(dummy_database_file_path_object)
         followers_generation_db_cursor = followers_generation_db_connection.cursor()
 
         generated_follow_pair_set = set()

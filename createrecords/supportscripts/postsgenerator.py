@@ -1,5 +1,5 @@
 # Define "posts_generator" Function
-def posts_generator(database_file_path: str, post_count: int) -> dict[str, str]:
+def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str, str]:
     # Importing Python Module:S1
     try:
         from pathlib import Path
@@ -14,7 +14,7 @@ def posts_generator(database_file_path: str, post_count: int) -> dict[str, str]:
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Posts-Generator', 'step' : '2', 'message' : str(error)}
 
@@ -26,7 +26,7 @@ def posts_generator(database_file_path: str, post_count: int) -> dict[str, str]:
 
     # Fetching All "user_id" From "users" Table:S4
     try:
-        posts_generator_db_connection = sqlite3.connect(database_file_path_object)
+        posts_generator_db_connection = sqlite3.connect(dummy_database_file_path_object)
         posts_generator_db_cursor = posts_generator_db_connection.cursor()
         posts_generator_db_cursor.execute('SELECT user_id FROM users')
         user_id_rows = posts_generator_db_cursor.fetchall()

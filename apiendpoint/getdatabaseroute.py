@@ -1,5 +1,5 @@
 # Define "get_database_route_function" Function
-def get_database_route_function(database_file_path: str) -> dict:
+def get_database_route_function(dummy_database_file_path: str) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -9,14 +9,14 @@ def get_database_route_function(database_file_path: str) -> dict:
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Get-Database-Route-Function', 'step' : '2', 'message' : str(error)}
 
     # Connecting To Database And Fetching Table Row Counts:S3
     try:
         tables = ('users', 'profiles', 'follows', 'posts', 'likes', 'comments')
-        get_database_route_function_db_connection = sqlite3.connect(database_file_path_object)
+        get_database_route_function_db_connection = sqlite3.connect(dummy_database_file_path_object)
         table_counts = {}
         for table in tables:
             count = get_database_route_function_db_connection.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]

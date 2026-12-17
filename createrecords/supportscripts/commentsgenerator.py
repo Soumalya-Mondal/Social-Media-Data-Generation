@@ -1,5 +1,5 @@
 # Define "comments_generator" Function
-def comments_generator(database_file_path: str, comment_count: int) -> dict[str, str]:
+def comments_generator(dummy_database_file_path: str, comment_count: int) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -13,7 +13,7 @@ def comments_generator(database_file_path: str, comment_count: int) -> dict[str,
 
     # Creating Database File Path Object:S2
     try:
-        database_file_path_object = Path(database_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '2', 'message' : str(error)}
 
@@ -25,7 +25,7 @@ def comments_generator(database_file_path: str, comment_count: int) -> dict[str,
 
     # Fetching All Post IDs From "posts" Table:S4
     try:
-        fetch_post_id_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_post_id_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_post_id_db_cursor = fetch_post_id_db_connection.cursor()
         fetch_post_id_db_cursor.execute('SELECT post_id FROM posts')
         post_id_list = [post_id_row[0] for post_id_row in fetch_post_id_db_cursor.fetchall()]
@@ -38,7 +38,7 @@ def comments_generator(database_file_path: str, comment_count: int) -> dict[str,
 
     # Fetching All User IDs From "users" Table:S5
     try:
-        fetch_user_id_db_connection = sqlite3.connect(database_file_path_object)
+        fetch_user_id_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_user_id_db_cursor = fetch_user_id_db_connection.cursor()
         fetch_user_id_db_cursor.execute('SELECT user_id FROM users')
         user_id_list = [user_id_row[0] for user_id_row in fetch_user_id_db_cursor.fetchall()]
@@ -51,7 +51,7 @@ def comments_generator(database_file_path: str, comment_count: int) -> dict[str,
 
     # Generating Random Comment Data And Inserting Into "comments" Table:S6
     try:
-        comments_generator_db_connection = sqlite3.connect(database_file_path_object)
+        comments_generator_db_connection = sqlite3.connect(dummy_database_file_path_object)
         comments_generator_db_cursor = comments_generator_db_connection.cursor()
 
         for _ in range(comment_count):
