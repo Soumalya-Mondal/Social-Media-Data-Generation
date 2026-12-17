@@ -1,11 +1,10 @@
 # Define "users_route_function" Function
-from typing import Union
-
-def users_route_function(database_file_path: str) -> dict[str, Union[str, int, list[dict[str, str]]]]:
+def users_route_function(database_file_path: str, records_limit: int) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
         import sqlite3
+        from datetime import datetime
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '1', 'message' : str(error)}
 
@@ -34,17 +33,21 @@ def users_route_function(database_file_path: str) -> dict[str, Union[str, int, l
                 p.user_bio
             FROM users AS u
             JOIN profiles AS p ON p.user_id = u.user_id
-        ''').fetchall()
+            LIMIT ?
+        ''', (records_limit,)).fetchall()
+        users_route_function_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '3', 'message' : str(error)}
 
+    # Reconstructing Birth Date And Building Response Data:S4
+    try:
         users_route_function_response_data = [
             {
                 'user_first_name' : str(user_detail_row[0]),
                 'user_last_name' : str(user_detail_row[1]),
                 'user_email' : str(user_detail_row[2]),
                 'user_name' : str(user_detail_row[3]),
-                'user_birth_day' : str(user_detail_row[4]),
-                'user_birth_month' : str(user_detail_row[5]),
-                'user_birth_year' : str(user_detail_row[6]),
+                'user_birth_date' : datetime(int(user_detail_row[6]), int(user_detail_row[5]), int(user_detail_row[4])).strftime('%d-%b-%Y'),
                 'user_address' : str(user_detail_row[7]),
                 'user_city' : str(user_detail_row[8]),
                 'user_country' : str(user_detail_row[9]),
@@ -52,9 +55,8 @@ def users_route_function(database_file_path: str) -> dict[str, Union[str, int, l
             }
             for user_detail_row in user_detail_rows
         ]
-        users_route_function_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '4', 'message' : str(error)}
 
-    # Returning JSON Response:S4
-    return {'status' : 'SUCCESS', 'file_name' : 'Users-Route-Function', 'step' : '4', 'message' : users_route_function_response_data}
+    # Returning JSON Response:S5
+    return {'status' : 'SUCCESS', 'file_name' : 'Users-Route-Function', 'step' : '5', 'message' : users_route_function_response_data}

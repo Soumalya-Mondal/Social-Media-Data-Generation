@@ -3,7 +3,7 @@ if __name__ == '__main__':
     try:
         import sys
         from pathlib import Path
-        from flask import Flask, jsonify
+        from flask import Flask, jsonify, request
     except Exception as error:
         print(f'ERROR - [App:S1] - {str(error)}')
         sys.exit(1)
@@ -88,7 +88,12 @@ if __name__ == '__main__':
     @flask_app.route('/api/users', methods = ['GET'])
     def users():
         try:
-            users_route_function_response = users_route_function(database_file_path = str(database_file_path))
+            records_query_value = request.args.get('records', '10')
+            try:
+                records_limit = int(records_query_value)
+            except ValueError:
+                return jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400
+            users_route_function_response = users_route_function(database_file_path = str(database_file_path), records_limit = records_limit)
             if users_route_function_response['status'] == 'SUCCESS':
                 return jsonify({'records' : users_route_function_response['message']}), 200
             elif users_route_function_response['status'] == 'ERROR':
