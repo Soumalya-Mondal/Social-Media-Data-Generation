@@ -1,5 +1,7 @@
 # Define "database_route_function" Function
-def database_route_function(database_file_path: str) -> dict:
+from typing import Union
+
+def database_route_function(database_file_path: str) -> dict[str, Union[str, int, dict[str, int]]]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path

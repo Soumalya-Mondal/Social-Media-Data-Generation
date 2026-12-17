@@ -14,6 +14,7 @@ if __name__ == '__main__':
         from createrecords.createdummyrecords import create_dummy_records
         from apiendpoint.databaseroute import database_route_function
         from apiendpoint.homeroute import home_route_function
+        from apiendpoint.usersroute import users_route_function
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
         sys.exit(1)
@@ -51,7 +52,7 @@ if __name__ == '__main__':
         print(f'ERROR - [App:S5] - {str(error)}')
         sys.exit(1)
 
-    # Define Home Route:S6
+    # Define Home "/" Route:S6
     @flask_app.route('/', methods = ['GET'])
     def home():
         try:
@@ -67,7 +68,7 @@ if __name__ == '__main__':
             print(f'ERROR - [App:S6] - {str(error)}')
             return jsonify({'message' : str(error)}), 500
 
-    # Define Database Route:S7
+    # Define Database "/database" Route:S7
     @flask_app.route('/database', methods = ['GET'])
     def database():
         try:
@@ -83,9 +84,25 @@ if __name__ == '__main__':
             print(f'ERROR - [App:S7] - {str(error)}')
             return jsonify({'message' : str(error)}), 500
 
-    # Starting Flask Application:S8
+    # Define Users "/api/users" Route:S8
+    @flask_app.route('/api/users', methods = ['GET'])
+    def users():
+        try:
+            users_route_function_response = users_route_function(database_file_path = str(database_file_path))
+            if users_route_function_response['status'] == 'SUCCESS':
+                return jsonify({'records' : users_route_function_response['message']}), 200
+            elif users_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{users_route_function_response['file_name']}:{users_route_function_response['step']}] - {users_route_function_response['message']}")
+                return jsonify({'message' : users_route_function_response['message']}), 500
+            else:
+                return jsonify({'message' : 'Unknown Status'}), 500
+        except Exception as error:
+            print(f'ERROR - [App:S8] - {str(error)}')
+            return jsonify({'message' : str(error)}), 500
+
+    # Starting Flask Application:S9
     try:
         flask_app.run(host = '0.0.0.0', port = 5000, debug = True, use_reloader = False)
     except Exception as error:
-        print(f'ERROR - [App:S8] - {str(error)}')
+        print(f'ERROR - [App:S9] - {str(error)}')
         sys.exit(1)

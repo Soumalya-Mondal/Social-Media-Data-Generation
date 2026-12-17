@@ -2,12 +2,12 @@
 
 **A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and exploring relational data models.**
 
-The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. A small Flask application generates the dataset at startup and serves a JSON welcome response and per-table row counts. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
+The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. A small Flask application generates the dataset at startup and serves a JSON welcome response, per-table row counts, and joined account/profile details. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
 > [!IMPORTANT]
-> **Start the application with `uv run --locked app.py` from the repository root.** It calls `create_dummy_records()` to create six tables and run every generator before starting Flask. `GET /` returns a welcome message, and `GET /database` returns row counts for all six tables—not individual records. Their helper functions are in `apiendpoint/`. A generation error makes startup exit with status `1` without starting the server. Running `createrecords/createdummyrecords.py` directly does nothing; it only defines the orchestration function.
+> **Start the application with `uv run --locked app.py` from the repository root.** It calls `create_dummy_records()` to create six tables and run every generator before starting Flask. `GET /` returns a welcome message, `GET /database` returns row counts for all six tables, and `GET /api/users` returns a list of joined account/profile details. Their helper functions are in `apiendpoint/`. A generation error makes startup exit with status `1` without starting the server. Running `createrecords/createdummyrecords.py` directly does nothing; it only defines the orchestration function.
 
 > [!WARNING]
 > **Every startup of `app.py` attempts to delete and recreate `database/DummySocialMedia.db`.** Calling `create_dummy_records(database_file_path, env_file_path)` directly deletes and recreates the file at the supplied database path once the reset stage is reached. Back up any data you need to retain before starting the application or calling the function.
@@ -35,7 +35,7 @@ The codebase has three main responsibilities:
 
 1. **Schema initialization:** create tables for accounts, profiles, follows, posts, reactions, and comments.
 2. **Synthetic data generation:** populate accounts, profiles, follows, posts with authorship and visibility, positive/negative reactions, and comments.
-3. **Application startup and HTTP responses:** run the generation pipeline, then start a Flask development server with JSON welcome and database row-count routes.
+3. **Application startup and HTTP responses:** run the generation pipeline, then start a Flask development server with JSON welcome, database row-count, and user-detail routes.
 
 ### Current implementation status
 
@@ -43,10 +43,11 @@ The codebase has three main responsibilities:
 | --- | --- |
 | `createrecords/createdummyrecords.py` | Defines `create_dummy_records(database_file_path, env_file_path)` to reset the specified database and execute the complete generation pipeline |
 | `createrecords/supportscripts/*.py` | Six reusable modules for schema creation and record generation |
-| `app.py` | Executable Flask application; generates records at startup, exits on generation errors, and registers `GET /` and `GET /database` |
+| `app.py` | Executable Flask application; generates records at startup, exits on generation errors, and registers `GET /`, `GET /database`, and `GET /api/users` |
 | `apiendpoint/homeroute.py` | Defines `home_route_function()` to supply the welcome result |
 | `apiendpoint/databaseroute.py` | Defines `database_route_function(database_file_path)` to query row counts for all six tables |
-| JSON output | Welcome message from `GET /` and table counts from `GET /database`; exporting individual records still requires a manual SQLite query |
+| `apiendpoint/usersroute.py` | Defines `users_route_function(database_file_path)` to query joined account/profile details |
+| JSON output | Welcome message from `GET /`, table counts from `GET /database`, and user details from `GET /api/users`; other record types and custom exports require manual SQLite queries |
 
 `create_dummy_records()` calls all six stages in the following order, stopping when a stage returns an error:
 
@@ -89,12 +90,12 @@ flowchart TD
     J --> K[Generate a Like or Dislike for every user–post pair]
     K --> L[Generate comments for random user–post pairs]
     L --> M[Return generation success and print the final result]
-    M --> N[Start Flask on port 5000 and serve GET / and GET /database]
+    M --> N[Start Flask on port 5000 and serve GET /, GET /database, and GET /api/users]
 ```
 
 The diagram shows a successful startup. `create_dummy_records()` prints each successful stage and returns a final result dictionary. `app.py` prints that result, then registers the routes and starts Flask. A returned generation error stops the remaining generators; `app.py` logs the component and step and **exits with status `1` without registering routes or starting the server**. Its setup and server-start exception handlers also exit with status `1`.
 
-The welcome endpoint does not query the database. `/database` queries the current table counts on each request, but does not check integrity, enforce relationships, or verify that counts match the generation configuration.
+The welcome endpoint does not query the database. `/database` queries the current table counts on each request, and `/api/users` queries the current joined account/profile details. Neither database-backed route checks integrity, enforces relationships, or verifies that counts match the generation configuration.
 
 Each post stores its author directly in `posts.user_id`; there is no separate author-mapping stage.
 
@@ -105,7 +106,8 @@ Social-Media-Data-Generation/
 ├── app.py                          # Generate records, then register routes and start Flask
 ├── apiendpoint/
 │   ├── homeroute.py                 # Welcome-response helper for GET /
-│   └── databaseroute.py             # Six-table row-count helper for GET /database
+│   ├── databaseroute.py             # Six-table row-count helper for GET /database
+│   └── usersroute.py                # Joined user-detail helper for GET /api/users
 ├── createrecords/
 │   ├── createdummyrecords.py        # Callable create_dummy_records() orchestration
 │   └── supportscripts/
@@ -134,7 +136,7 @@ The tree includes runtime-generated paths: `database/` and `DummySocialMedia.db`
 
 ### Function reference
 
-Schema and generation functions return `dict[str, str]` using the [shared response contract](#response-contract-and-error-handling). The API helpers use the same metadata fields, but `database_route_function()` returns a dictionary of table counts in `message` on success rather than a string.
+Schema and generation functions return `dict[str, str]` using the [shared response contract](#response-contract-and-error-handling). The API helpers use the same metadata fields, but successful `message` values differ: `database_route_function()` returns a dictionary of table counts, and `users_route_function()` returns a list of user-detail dictionaries rather than a string.
 
 | Module | Function signature | Responsibility |
 | --- | --- | --- |
@@ -147,10 +149,11 @@ Schema and generation functions return `dict[str, str]` using the [shared respon
 | `createrecords.supportscripts.commentsgenerator` | `comments_generator(database_file_path: str, comment_count: int)` | Insert comments for randomly selected posts and users |
 | `apiendpoint.homeroute` | `home_route_function()` | Return the welcome message and internal success metadata |
 | `apiendpoint.databaseroute` | `database_route_function(database_file_path: str)` | Query current counts for `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` |
+| `apiendpoint.usersroute` | `users_route_function(database_file_path: str)` | Join `users` and `profiles` on `user_id` and return selected account/profile details as strings |
 
 For direct calls, initialize the schema and generate accounts/profiles before posts, then generate reactions and comments. Follow generation only depends on accounts. The generators do not initialize missing tables for you. See the [programmatic generation example](#alternative-generate-a-separate-dataset-programmatically) for a complete sequence that preserves the main database.
 
-`createrecords/createdummyrecords.py`, the six support scripts, and the two API helper scripts only define functions; importing or executing any of these files directly does not run generation or start a server. Import and call the relevant function instead. Only `app.py` contains an `if __name__ == '__main__'` launch block. Its Flask object and routes are defined inside that block, so it is not currently exposed as an importable Flask CLI/WSGI application.
+`createrecords/createdummyrecords.py`, the six support scripts, and the three API helper scripts define callable functions; importing or executing any of these files directly does not run generation, query the database, or start a server. Import and call the relevant function instead. Only `app.py` contains an `if __name__ == '__main__'` launch block. Its Flask object and routes are defined inside that block, so it is not currently exposed as an importable Flask CLI/WSGI application.
 
 ## Requirements and technology stack
 
@@ -170,7 +173,7 @@ SQLite is accessed through Python's standard-library `sqlite3` module; no separa
 | --- | --- | --- | --- |
 | `argon2-cffi` | `>=25.1.0` | `25.1.0` | Password hashing in the account generator |
 | `faker` | `>=40.69.0` | `40.69.0` | Fictional names, emails, birth dates, addresses, bios, post text, and comments |
-| `flask` | `>=3.1.3` | `3.1.3` | Development HTTP server and JSON welcome/table-count responses |
+| `flask` | `>=3.1.3` | `3.1.3` | Development HTTP server and JSON welcome, table-count, and user-detail responses |
 | `python-dotenv` | `>=1.2.4` | `1.2.4` | Load configuration from `.env` |
 
 Standard-library modules provide filesystem access, SQLite connections, cryptographically strong random selection, timestamps, and time-zone conversion.
@@ -252,7 +255,7 @@ Alternatively, execute the application as a module from the repository root:
 uv run --locked python -m app
 ```
 
-Both commands run the same destructive reset and generation sequence, then start the Flask development server only after successful generation. Visit `http://127.0.0.1:5000/` for the welcome message or `http://127.0.0.1:5000/database` for table counts; press **Ctrl+C** in the terminal to stop the server. Generation happens before the server starts accepting requests, not on each HTTP request. A generation error is logged and startup exits with status `1`.
+Both commands run the same destructive reset and generation sequence, then start the Flask development server only after successful generation. Visit `http://127.0.0.1:5000/` for the welcome message, `http://127.0.0.1:5000/database` for table counts, or `http://127.0.0.1:5000/api/users` for user details; press **Ctrl+C** in the terminal to stop the server. Generation happens before the server starts accepting requests, not on each HTTP request. A generation error is logged and startup exits with status `1`.
 
 > [!CAUTION]
 > `app.py` has **no command-line argument parser, help mode, or dry-run mode**. Adding flags such as `--help` or `--dry-run` does not bypass startup and can still delete the existing database. Configure counts through `.env` or process environment variables, or use the separate-database examples below.
@@ -409,21 +412,23 @@ Other settings are currently defined in code:
 | Comment text generation | `Faker.text(max_nb_chars=300)` |
 | Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, reactions, and comment user/post selection; Faker for synthetic content |
 
-There is no project-defined environment variable for the database path, random seed, time zone, Flask host, or Flask port. Support functions and `database_route_function()` accept a database path directly; `create_dummy_records()` accepts the database file path and `.env` path. `app.py` derives its database and configuration paths from the **current working directory**, not its script location, and passes the same database path to generation and the `/database` helper. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
+There is no project-defined environment variable for the database path, random seed, time zone, Flask host, or Flask port. Support functions, `database_route_function()`, and `users_route_function()` accept a database path directly; `create_dummy_records()` accepts the database file path and `.env` path. `app.py` derives its database and configuration paths from the **current working directory**, not its script location, and passes the same database path to generation and both database-backed route helpers. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
 
 ## HTTP endpoints
 
-After successful `app.py` startup, request either route from another terminal:
+After successful `app.py` startup, request any of the three routes from another terminal:
 
 ```bash
 curl http://127.0.0.1:5000/
 curl http://127.0.0.1:5000/database
+curl http://127.0.0.1:5000/api/users
 ```
 
 | Method | Path | Successful response |
 | --- | --- | --- |
 | `GET` | `/` | HTTP `200` with a JSON welcome message |
 | `GET` | `/database` | HTTP `200` with JSON row counts for all six application tables |
+| `GET` | `/api/users` | HTTP `200` with a JSON list of joined account/profile details |
 
 ### `GET /` — welcome message
 
@@ -454,7 +459,7 @@ The welcome helper returns internal `status`, `file_name`, and `step` metadata a
 }
 ```
 
-This is an illustrative response for the example configuration; the follow count varies and is at most `50`. Despite the `records` key, the values are **integer row counts**, not lists of account, profile, follow, post, reaction, or comment records. The endpoint accepts no filtering, pagination, or table-selection parameters, performs no regeneration, and runs fresh count queries on every request. There are no row-level dataset endpoints yet; use the [SQLite queries and export example](#queries-for-the-current-schema) to retrieve individual records.
+This is an illustrative response for the example configuration; the follow count varies and is at most `50`. Despite the `records` key, the values are **integer row counts**, not lists of account, profile, follow, post, reaction, or comment records. The endpoint accepts no filtering, pagination, or table-selection parameters, performs no regeneration, and runs fresh count queries on every request. Use [`GET /api/users`](#get-apiusers--user-details) for account/profile details, or the [SQLite queries and export example](#queries-for-the-current-schema) for other record types and custom fields.
 
 You can also call the helper without starting Flask or regenerating data:
 
@@ -471,11 +476,70 @@ print(result["message"])
 
 Unlike the read-only inspection examples below, this helper uses an ordinary `sqlite3.connect()` call. If the selected file is missing but its parent exists, SQLite can create an empty file before the count query returns an error. It does not create missing tables or check database integrity.
 
+### `GET /api/users` — user details
+
+`app.py` calls `users_route_function(database_file_path)` from `apiendpoint/usersroute.py`. The helper joins `users` and `profiles` on `user_id`, fetches all matching rows, converts each selected value with `str()`, closes the connection on success, and returns the list in its internal `message` field. The route exposes that list under **`records`**:
+
+```json
+{
+  "records": [
+    {
+      "user_first_name": "Jane",
+      "user_last_name": "Doe",
+      "user_email": "jane.doe@example.com",
+      "user_name": "janedoe",
+      "user_birth_day": "15",
+      "user_birth_month": "6",
+      "user_birth_year": "1995",
+      "user_address": "123 Example Street",
+      "user_city": "Example City",
+      "user_country": "Example Country",
+      "user_bio": "Fictional profile text."
+    }
+  ]
+}
+```
+
+This example shows one fictional record, not the complete default dataset. A successful fresh run with `USERS_COUNT=200` returns 200 records. Every record contains these 11 fields:
+
+| Field | Source | JSON value |
+| --- | --- | --- |
+| `user_first_name` | `profiles.user_first_name` | String |
+| `user_last_name` | `profiles.user_last_name` | String; SQL `NULL` becomes the literal string `"None"` |
+| `user_email` | `users.user_email` | String |
+| `user_name` | `profiles.user_name` | String; SQLite-generated lowercase first/last-name concatenation |
+| `user_birth_day` | `profiles.user_birth_day` | String, not a JSON number |
+| `user_birth_month` | `profiles.user_birth_month` | String, not a JSON number |
+| `user_birth_year` | `profiles.user_birth_year` | String, not a JSON number |
+| `user_address` | `profiles.user_address` | String |
+| `user_city` | `profiles.user_city` | String |
+| `user_country` | `profiles.user_country` | String |
+| `user_bio` | `profiles.user_bio` | String |
+
+The response does **not** include internal row IDs, `user_id`, password hashes, verification/account status, or timestamps. The inner join omits accounts without a matching profile. If the tables exist but there are no matching rows, the route returns HTTP `200` with `{"records": []}`; missing tables instead produce an error.
+
+There is no filtering, pagination, user-ID lookup, or explicit sort order. Query parameters do not change the query, and all matching records are loaded on every request. The route does not regenerate data or enforce account status, authentication, or access-control rules. It is the only current record-level HTTP endpoint; there are no separate profile, follow, post, reaction, or comment endpoints.
+
+You can also call the helper without starting Flask or regenerating data:
+
+```python
+from apiendpoint.usersroute import users_route_function
+
+result = users_route_function(
+    database_file_path="database/DummySocialMedia.db",
+)
+if result["status"] != "SUCCESS":
+    raise RuntimeError(result["message"])
+print(result["message"])
+```
+
+Like `database_route_function()`, this helper uses an ordinary SQLite connection rather than read-only mode. A missing database file can be created empty if its parent directory exists; the helper then returns an error because the required tables are absent. It does not create tables, insert records, or check database integrity.
+
 ### HTTP errors and server settings
 
-Both routes return HTTP `500` with `{"message": "<error text>"}` when their helper reports `ERROR` or a route exception occurs. Reported helper errors and caught exceptions print component/step diagnostics to the server console. An unexpected helper status produces HTTP `500` with `{"message": "Unknown Status"}`. Error responses contain no `status`, `file_name`, `step`, or `records` fields.
+All three routes return HTTP `500` with `{"message": "<error text>"}` when their helper reports `ERROR` or a route exception occurs. Reported helper errors and caught exceptions print component/step diagnostics to the server console. An unexpected helper status produces HTTP `500` with `{"message": "Unknown Status"}`. Error responses contain no `status`, `file_name`, `step`, or `records` fields.
 
-For example, a missing `users` table makes `/database` return:
+For example, a missing `users` table makes `/database` or `/api/users` return:
 
 ```json
 {
@@ -683,16 +747,16 @@ The generator does not enforce post visibility, account status, follow relations
 
 ## Response contract and error handling
 
-`create_dummy_records()`, the schema initializer, and all generator functions return the same four string-valued fields. `home_route_function()` follows that contract too. `database_route_function()` uses the same fields, but its successful `message` is a `dict[str, int]` of table counts rather than a string:
+`create_dummy_records()`, the schema initializer, and all generator functions return the same four string-valued fields. `home_route_function()` follows that contract too. Both database-backed API helpers use the same fields, but successful `message` values differ: `database_route_function()` returns a `dict[str, int]` of table counts, and `users_route_function()` returns a `list[dict[str, str]]` of user details:
 
 | Field | Meaning |
 | --- | --- |
 | `status` | `"SUCCESS"` or `"ERROR"` |
 | `file_name` | Logical component identifier, such as `"DB-Table-Create"` |
 | `step` | Numbered processing stage, represented as a string |
-| `message` | Success description or error message; a table-count dictionary on successful database-helper calls |
+| `message` | Success description or error message; a table-count dictionary or user-detail list on successful database-backed helper calls |
 
-These are **internal function results**, not HTTP response bodies. `app.py` maps successful home results to `{"message": "..."}`, successful database results to `{"records": {...}}`, and route errors to `{"message": "..."}` with HTTP `500`. See [HTTP endpoints](#http-endpoints) for the public response shapes.
+These are **internal function results**, not HTTP response bodies. `app.py` maps successful home results to `{"message": "..."}`, successful database results to `{"records": {...}}`, successful user-detail results to `{"records": [...]}`, and route errors to `{"message": "..."}` with HTTP `500`. See [HTTP endpoints](#http-endpoints) for the public response shapes.
 
 Example complete-pipeline success response:
 
@@ -858,7 +922,7 @@ These are inspection queries, not authorization-aware feed or API implementation
 
 **Export query results as JSON yourself:**
 
-`GET /database` exposes table counts, not individual records, and there is no built-in row-level JSON export helper. Python's standard library can serialize query results instead. This read-only example prints up to 10 accounts and their profile names without exposing password hashes:
+`GET /api/users` exposes the fixed set of account/profile fields documented above, while `GET /database` exposes table counts. For custom fields, row limits, other tables, or file exports, query SQLite and serialize the results with Python's standard library. This read-only example prints up to 10 accounts and their profile names, including `user_id` (which `/api/users` omits), without exposing password hashes:
 
 ```bash
 uv run --locked python - <<'PY'
@@ -890,9 +954,12 @@ PY
 | --- | --- |
 | Running `createrecords/createdummyrecords.py`, a support script, or an API helper script produces no output | These files only define functions. Start the application with `uv run --locked app.py`, or import and call the relevant function explicitly. |
 | Flask takes time to become reachable after starting `app.py` | The complete generation pipeline runs before the server starts. Argon2 hashing and the exhaustive reaction matrix can be expensive; use the smaller trial counts and wait for Flask's startup messages. |
-| `GET /` returns only a welcome message | Expected: the home route does not query SQLite. Use `GET /database` for table counts or the SQLite inspection/export examples for individual records. |
-| `GET /database` returns numbers rather than record lists | Expected: its `records` field contains per-table integer row counts. Row-level dataset endpoints are not implemented. |
+| `GET /` returns only a welcome message | Expected: the home route does not query SQLite. Use `GET /database` for table counts, `GET /api/users` for user details, or the SQLite inspection/export examples for other records. |
+| `GET /database` returns numbers rather than record lists | Expected: its `records` field contains per-table integer row counts. Use `GET /api/users` for a list of joined account/profile details. |
 | `GET /database` returns HTTP `500` | Inspect the console's `Database-Route-Function` component/step and the response's `message`. Verify the configured file exists and contains all six tables. A missing file can be created empty by SQLite before the query fails. |
+| `GET /api/users` returns HTTP `500` | Inspect the console's `Users-Route-Function` component/step and the response's `message`. Verify the configured database contains `users` and `profiles` with the current columns. A missing file can be created empty before the query fails. |
+| `GET /api/users` returns an empty list or fewer records than `users` contains | The inner join only returns accounts with matching profiles. Check `profiles` and earlier generation errors; a schema-only database returns `{"records": []}`. |
+| User birth-date fields are strings, or `user_id` is absent from `/api/users` | Expected: the helper converts all 11 selected values with `str()` and does not select `user_id`. Use a custom SQLite query if you need numeric dates, identifiers, or other fields. |
 | Flask does not start after a generation error | Expected: `app.py` logs the error and exits with status `1`. Fix the reported component/stage and inspect or back up the database before retrying; a new startup can reset it again. |
 | `flask --app app run` cannot find an application | The Flask object is created inside `app.py`'s main block, not at import time. Use `uv run --locked app.py`; no importable WSGI application is currently provided. |
 | Server startup reports that port 5000 is in use | Stop the conflicting service, or change the explicit port in `app.py` if needed. The project provides no command-line or environment setting for the server port. |
@@ -929,7 +996,7 @@ PY
 ### Security and data handling
 
 - **Development data only:** fictional records and demo password hashes are not a production account system. The account generator's password input is the user ID, not an independently chosen secret.
-- **No authentication or authorization:** neither Flask endpoint has a login flow, permission layer, or visibility enforcement. `/database` exposes table counts without authentication, not individual records or password hashes.
+- **No authentication or authorization:** none of the three Flask endpoints has a login flow, permission layer, or visibility enforcement. `/database` exposes table counts, and `/api/users` exposes names, emails, birth-date components, addresses, cities, countries, and bios without authentication. Password hashes are not returned by either route; restrict access if you point the helpers at non-synthetic data.
 - **Development server only:** `app.py` enables Flask debug mode and binds to `0.0.0.0:5000`. Do not expose its debugger or development server to untrusted networks or use this configuration in production.
 - **Local storage:** SQLite files and backups are not encrypted by this application. Git ignore rules prevent routine tracking, not local access or accidental disclosure.
 - **Declared versus enforced relationships:** enable `PRAGMA foreign_keys = ON` on every relevant connection in any future integration that needs referential integrity. Setting it once in a separate SQLite shell does not change the application's connections.
@@ -943,19 +1010,20 @@ PY
 - **Follow attempts are not an exact target:** duplicates consume the attempt budget, and rebuilding the non-self candidate list on each attempt adds work proportional to the user count. Large budgets do not guarantee a complete follow graph.
 - **Comments scale with the requested count:** comment generation performs one insert per requested row. It does not deduplicate user–post pairs or guarantee an even distribution across posts.
 - **Table counts are queried on demand:** `/database` runs six `SELECT COUNT(*)` queries per request, without caching. It does not load full records into the response, but counting large tables still adds database work.
+- **User details are loaded in full:** `/api/users` fetches every matching account/profile row and builds the complete response list on each request. There is no pagination, result limit, or caching, so large user counts increase memory usage and response size.
 - **No reproducible seed interface:** `secrets`-based identifiers and selections, Faker content, and randomly salted hashes vary between runs. Seeding Faker alone would not make the full dataset deterministic.
 - **No coordinated pipeline transaction:** each function manages its own database work, and accounts are committed before profiles. Error paths do not consistently guarantee connection cleanup, and the code does not provide a pipeline-wide rollback, migration system, or retry policy.
 - **Reruns are not incremental orchestration:** each `create_dummy_records()` call that reaches the reset stage replaces the database, including application restarts. Direct account/profile, follow, and reaction calls may leave partial results or fail on existing records; post and comment generation append new rows. Neither mode implements a resumable seeding workflow.
 
 ## Development notes
 
-The repository currently contains no automated test suite or configured CI workflow. Flask is a direct dependency, and `app.py` implements startup generation and registers two routes backed by `apiendpoint/homeroute.py` and `apiendpoint/databaseroute.py`. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `database_route_function()` with that sample path to check the API helper's counts without starting the application.
+The repository currently contains no automated test suite or configured CI workflow. Flask is a direct dependency, and `app.py` implements startup generation and registers three routes backed by `apiendpoint/homeroute.py`, `apiendpoint/databaseroute.py`, and `apiendpoint/usersroute.py`. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `database_route_function()` and `users_route_function()` with that sample path to check the API helpers without starting the application. The former returns counts; the latter returns user details in a list with string-valued fields.
 
 Known implementation limitations include:
 
 - No application-level foreign-key enabling, count-range validation, reset confirmation, pipeline-wide transaction, or resumable generation.
 - Attempt-based follows and exhaustive reactions, rather than configurable relationship-density targets.
-- No threaded comments, visibility-aware sampling, row-level JSON export helper, or row-level dataset HTTP endpoints; `/database` provides counts only.
+- No threaded comments, visibility-aware sampling, general-purpose export helper, or separate profile/follow/post/reaction/comment HTTP endpoints. `/api/users` provides fixed account/profile details without pagination or user-ID lookup; `/database` provides counts only.
 - No importable Flask application factory/WSGI object or production-server configuration. Startup does exit with status `1` on generation errors, but this does not undo earlier committed stages or restore a deleted database.
 
 The examples in this README do not change those behaviors; they show how to use and inspect the existing implementation.
