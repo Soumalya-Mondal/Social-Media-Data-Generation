@@ -56,6 +56,7 @@ if __name__ == '__main__':
     @flask_app.route('/', methods = ['GET'])
     def home():
         try:
+            # Calling "get_home_route_function" Function
             get_home_route_function_response = get_home_route_function()
             if get_home_route_function_response['status'] == 'SUCCESS':
                 return jsonify({'message' : get_home_route_function_response['message']}), 200
@@ -72,6 +73,7 @@ if __name__ == '__main__':
     @flask_app.route('/database', methods = ['GET'])
     def database():
         try:
+            # Calling "get_database_route_function" Function
             get_database_route_function_response = get_database_route_function(database_file_path = str(database_file_path))
             if get_database_route_function_response['status'] == 'SUCCESS':
                 return jsonify({'records' : get_database_route_function_response['message']}), 200
@@ -88,11 +90,21 @@ if __name__ == '__main__':
     @flask_app.route('/api/users', methods = ['GET'])
     def users():
         try:
+            # Fetching "records" URL Parameter
             try:
                 records_limit = int(request.args.get('records', '10'))
             except ValueError:
                 return jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400
-            get_users_route_function_response = get_users_route_function(database_file_path = str(database_file_path), records_limit = records_limit)
+
+            # Fetching "fields" URL Parameter
+            try:
+                fields_query_value = request.args.get('fields')
+                requested_fields = [field.strip() for field in fields_query_value.split(',') if field.strip()] if fields_query_value else None
+            except Exception:
+                return jsonify({'message' : 'Invalid "fields" Parameter; It Must Be A Comma-Separated String.'}), 400
+
+            # Calling "get_users_route_function" Function
+            get_users_route_function_response = get_users_route_function(database_file_path = str(database_file_path), records_limit = records_limit, requested_fields = requested_fields)
             if get_users_route_function_response['status'] == 'SUCCESS':
                 return jsonify({'records' : get_users_route_function_response['message']}), 200
             elif get_users_route_function_response['status'] == 'ERROR':

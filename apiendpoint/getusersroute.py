@@ -1,5 +1,5 @@
 # Define "get_users_route_function" Function
-def get_users_route_function(database_file_path: str, records_limit: int) -> dict:
+def get_users_route_function(database_file_path: str, records_limit: int, requested_fields: list | None = None) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -14,7 +14,30 @@ def get_users_route_function(database_file_path: str, records_limit: int) -> dic
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '2', 'message' : str(error)}
 
-    # Connecting To Database And Fetching User Details:S3
+    # Validating Requested Fields:S3
+    try:
+        available_fields = {
+            'user_first_name',
+            'user_last_name',
+            'user_email',
+            'user_name',
+            'user_birth_date',
+            'user_address',
+            'user_city',
+            'user_country',
+            'user_bio'
+        }
+        if requested_fields is None:
+            validated_fields = list(available_fields)
+        else:
+            validated_fields = list(dict.fromkeys(requested_fields))
+            invalid_fields = [field for field in validated_fields if field not in available_fields]
+            if invalid_fields:
+                return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '3', 'message' : f'Invalid field(s): {invalid_fields}'}
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '3', 'message' : str(error)}
+
+    # Connecting To Database And Fetching User Details:S4
     try:
         get_users_route_function_db_connection = sqlite3.connect(database_file_path_object)
         get_users_route_function_db_cursor = get_users_route_function_db_connection.cursor()
@@ -37,11 +60,11 @@ def get_users_route_function(database_file_path: str, records_limit: int) -> dic
         ''', (records_limit,)).fetchall()
         get_users_route_function_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '4', 'message' : str(error)}
 
-    # Reconstructing Birth Date And Building Response Data:S4
+    # Reconstructing Database Result And Building Response Data:S5
     try:
-        get_users_route_function_response_data = [
+        full_user_detail_rows = [
             {
                 'user_first_name' : str(user_detail_row[0]),
                 'user_last_name' : str(user_detail_row[1]),
@@ -55,8 +78,12 @@ def get_users_route_function(database_file_path: str, records_limit: int) -> dic
             }
             for user_detail_row in user_detail_rows
         ]
+        get_users_route_function_response_data = [
+            {field : full_user_detail[field] for field in validated_fields}
+            for full_user_detail in full_user_detail_rows
+        ]
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '5', 'message' : str(error)}
 
-    # Returning JSON Response:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Get-Users-Route-Function', 'step' : '5', 'message' : get_users_route_function_response_data}
+    # Returning JSON Response:S6
+    return {'status' : 'SUCCESS', 'file_name' : 'Get-Users-Route-Function', 'step' : '6', 'message' : get_users_route_function_response_data}
