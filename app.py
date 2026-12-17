@@ -4,6 +4,7 @@ if __name__ == '__main__':
         import sys
         from pathlib import Path
         from flask import Flask, jsonify, request
+        from datetime import datetime
     except Exception as error:
         print(f'ERROR - [App:S1] - {str(error)}')
         sys.exit(1)
@@ -26,6 +27,8 @@ if __name__ == '__main__':
         env_file_path_object = Path(parent_folder_path) / '.env'
         database_folder_path = Path(parent_folder_path) / 'database'
         database_file_path = Path(database_folder_path) / 'DummySocialMedia.db'
+        log_folder_path = Path(parent_folder_path) / 'log'
+        log_file_path = Path(log_folder_path) / 'ServerLog.log'
     except Exception as error:
         print(f'ERROR - [App:S3] - {str(error)}')
         sys.exit(1)
@@ -52,41 +55,68 @@ if __name__ == '__main__':
         print(f'ERROR - [App:S5] - {str(error)}')
         sys.exit(1)
 
-    # Define Home "/" Route:S6
+    # Defining "write_server_log" Helper Function:S6
+    try:
+        def write_server_log(log_file_path: str, request_method: str, request_path: str, response_status_code: int, client_ip: str) -> dict[str, str] | None:
+            current_timestamp = datetime.now().strftime('%d-%b-%Y %I:%M:%S%p')
+            log_entry = f'[{current_timestamp}] method=\"{request_method}\" path=\"{request_path}\" status_code=\"{response_status_code}\" client_ip=\"{client_ip}\"\n'
+            with open(log_file_path, 'a', encoding = 'utf-8') as log_file:
+                log_file.write(log_entry)
+    except Exception as error:
+        print(f'ERROR - [App:S6] - {str(error)}')
+        sys.exit(1)
+
+    # Define Home "/" Route:S7
     @flask_app.route('/', methods = ['GET'])
     def home():
         try:
             # Calling "get_home_route_function" Function
             get_home_route_function_response = get_home_route_function()
             if get_home_route_function_response['status'] == 'SUCCESS':
-                return jsonify({'message' : get_home_route_function_response['message']}), 200
+                response = (jsonify({'message' : get_home_route_function_response['message'], 'system_info' : get_home_route_function_response['system_info']}), 200)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
             elif get_home_route_function_response['status'] == 'ERROR':
                 print(f"ERROR - [{get_home_route_function_response['file_name']}:{get_home_route_function_response['step']}] - {get_home_route_function_response['message']}")
-                return jsonify({'message' : get_home_route_function_response['message']}), 500
+                response = (jsonify({'message' : get_home_route_function_response['message']}), 500)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
             else:
-                return jsonify({'message' : 'Unknown Status'}), 500
+                response = (jsonify({'message' : 'Unknown Status'}), 500)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
         except Exception as error:
             print(f'ERROR - [App:S6] - {str(error)}')
-            return jsonify({'message' : str(error)}), 500
+            response = (jsonify({'message' : str(error)}), 500)
+            write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+            return response
 
-    # Define Database "/database" Route:S7
+    # Define Database "/database" Route:S8
     @flask_app.route('/database', methods = ['GET'])
     def database():
         try:
             # Calling "get_database_route_function" Function
             get_database_route_function_response = get_database_route_function(database_file_path = str(database_file_path))
             if get_database_route_function_response['status'] == 'SUCCESS':
-                return jsonify({'records' : get_database_route_function_response['message']}), 200
+                response = (jsonify({'records' : get_database_route_function_response['message']}), 200)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
             elif get_database_route_function_response['status'] == 'ERROR':
                 print(f"ERROR - [{get_database_route_function_response['file_name']}:{get_database_route_function_response['step']}] - {get_database_route_function_response['message']}")
-                return jsonify({'message' : get_database_route_function_response['message']}), 500
+                response = (jsonify({'message' : get_database_route_function_response['message']}), 500)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
             else:
-                return jsonify({'message' : 'Unknown Status'}), 500
+                response = (jsonify({'message' : 'Unknown Status'}), 500)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
         except Exception as error:
             print(f'ERROR - [App:S7] - {str(error)}')
-            return jsonify({'message' : str(error)}), 500
+            response = (jsonify({'message' : str(error)}), 500)
+            write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+            return response
 
-    # Define Users "/api/users" Route:S8
+    # Define Users "/api/users" Route:S9
     @flask_app.route('/api/users', methods = ['GET'])
     def users():
         try:
@@ -94,31 +124,43 @@ if __name__ == '__main__':
             try:
                 records_limit = int(request.args.get('records', '10'))
             except ValueError:
-                return jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400
+                response = (jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
 
             # Fetching "fields" URL Parameter
             try:
                 fields_query_value = request.args.get('fields')
                 requested_fields = [field.strip() for field in fields_query_value.split(',') if field.strip()] if fields_query_value else None
             except Exception:
-                return jsonify({'message' : 'Invalid "fields" Parameter; It Must Be A Comma-Separated String.'}), 400
+                response = (jsonify({'message' : 'Invalid "fields" Parameter; It Must Be A Comma-Separated String.'}), 400)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
 
             # Calling "get_users_route_function" Function
             get_users_route_function_response = get_users_route_function(database_file_path = str(database_file_path), records_limit = records_limit, requested_fields = requested_fields)
             if get_users_route_function_response['status'] == 'SUCCESS':
-                return jsonify({'records' : get_users_route_function_response['message']}), 200
+                response = (jsonify({'records' : get_users_route_function_response['message']}), 200)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
             elif get_users_route_function_response['status'] == 'ERROR':
                 print(f"ERROR - [{get_users_route_function_response['file_name']}:{get_users_route_function_response['step']}] - {get_users_route_function_response['message']}")
-                return jsonify({'message' : get_users_route_function_response['message']}), 500
+                response = (jsonify({'message' : get_users_route_function_response['message']}), 500)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
             else:
-                return jsonify({'message' : 'Unknown Status'}), 500
+                response = (jsonify({'message' : 'Unknown Status'}), 500)
+                write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+                return response
         except Exception as error:
             print(f'ERROR - [App:S8] - {str(error)}')
-            return jsonify({'message' : str(error)}), 500
+            response = (jsonify({'message' : str(error)}), 500)
+            write_server_log(log_file_path = str(log_file_path), request_method = request.method, request_path = request.path, response_status_code = response[1], client_ip = request.remote_addr or 'unknown')
+            return response
 
-    # Starting Flask Application:S9
+    # Starting Flask Application:S10
     try:
         flask_app.run(host = '0.0.0.0', port = 5000, debug = True, use_reloader = False)
     except Exception as error:
-        print(f'ERROR - [App:S9] - {str(error)}')
+        print(f'ERROR - [App:S10] - {str(error)}')
         sys.exit(1)
