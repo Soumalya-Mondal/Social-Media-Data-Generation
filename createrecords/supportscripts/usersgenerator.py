@@ -19,8 +19,6 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '2', 'message' : str(error)}
 
-    USER_ID_LENGTH = 12
-
     # Creating Faker Object And Password Hasher Object:S3
     try:
         faker_object = Faker()
@@ -41,7 +39,7 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
 
         for _ in range(user_count):
             while True:
-                generated_user_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(USER_ID_LENGTH))
+                generated_user_id = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
                 users_generator_db_cursor.execute('SELECT 1 FROM users WHERE user_id = ?', (generated_user_id,))
                 if users_generator_db_cursor.fetchone() is None:
                     break

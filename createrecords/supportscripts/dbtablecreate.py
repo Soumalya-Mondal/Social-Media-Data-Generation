@@ -39,7 +39,7 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         users_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 12),
+                user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 16),
                 user_email TEXT NOT NULL CHECK (user_email LIKE '%@%'),
                 user_password_hash TEXT NOT NULL CHECK (length(user_password_hash) <= 100),
                 user_is_verified INTEGER DEFAULT 0 CHECK (user_is_verified IN (0, 1)),
@@ -58,7 +58,7 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         profiles_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS profiles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 12),
+                user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 16),
                 user_first_name TEXT NOT NULL,
                 user_last_name TEXT,
                 user_name TEXT GENERATED ALWAYS AS (
@@ -86,8 +86,8 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         follows_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS follows (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                follower_user_id TEXT NOT NULL CHECK (length(follower_user_id) = 12),
-                following_user_id TEXT NOT NULL CHECK (length(following_user_id) = 12),
+                follower_user_id TEXT NOT NULL CHECK (length(follower_user_id) = 16),
+                following_user_id TEXT NOT NULL CHECK (length(following_user_id) = 16),
                 row_created_at TEXT NOT NULL,
                 UNIQUE (follower_user_id, following_user_id),
                 FOREIGN KEY (follower_user_id) REFERENCES users(user_id) ON DELETE CASCADE,
@@ -105,8 +105,8 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         posts_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS posts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                post_id TEXT NOT NULL UNIQUE CHECK (length(post_id) = 12),
-                user_id TEXT NOT NULL CHECK (length(user_id) = 12),
+                post_id TEXT NOT NULL UNIQUE CHECK (length(post_id) = 16),
+                user_id TEXT NOT NULL CHECK (length(user_id) = 16),
                 post_title TEXT NOT NULL,
                 post_body TEXT NOT NULL,
                 post_visibility TEXT DEFAULT 'public' CHECK (post_visibility IN ('public', 'followers', 'private')),
@@ -126,8 +126,8 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         likes_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS likes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                post_id TEXT NOT NULL CHECK (length(post_id) = 12),
-                user_id TEXT NOT NULL CHECK (length(user_id) = 12),
+                post_id TEXT NOT NULL CHECK (length(post_id) = 16),
+                user_id TEXT NOT NULL CHECK (length(user_id) = 16),
                 like_status TEXT NOT NULL CHECK (like_status IN ('Like', 'Dislike')),
                 row_created_at TEXT NOT NULL,
                 UNIQUE (post_id, user_id),
@@ -146,8 +146,8 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         comments_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                post_id TEXT NOT NULL CHECK (length(post_id) = 12),
-                user_id TEXT NOT NULL CHECK (length(user_id) = 12),
+                post_id TEXT NOT NULL CHECK (length(post_id) = 16),
+                user_id TEXT NOT NULL CHECK (length(user_id) = 16),
                 comment_content TEXT NOT NULL,
                 row_created_at TEXT NOT NULL,
                 FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,

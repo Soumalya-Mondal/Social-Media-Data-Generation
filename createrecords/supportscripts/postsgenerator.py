@@ -43,7 +43,7 @@ def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str,
     try:
         for _ in range(post_count):
             while True:
-                generated_post_id = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(12))
+                generated_post_id = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
                 posts_generator_db_cursor.execute('SELECT 1 FROM posts WHERE post_id = ?', (generated_post_id,))
                 if posts_generator_db_cursor.fetchone() is None:
                     break
