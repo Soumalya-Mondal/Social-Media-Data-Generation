@@ -1,24 +1,24 @@
-# Define "users_route_function" Function
-def users_route_function(database_file_path: str, records_limit: int) -> dict:
+# Define "get_users_route_function" Function
+def get_users_route_function(database_file_path: str, records_limit: int) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
         import sqlite3
         from datetime import datetime
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '2', 'message' : str(error)}
 
     # Connecting To Database And Fetching User Details:S3
     try:
-        users_route_function_db_connection = sqlite3.connect(database_file_path_object)
-        users_route_function_db_cursor = users_route_function_db_connection.cursor()
-        user_detail_rows = users_route_function_db_cursor.execute('''
+        get_users_route_function_db_connection = sqlite3.connect(database_file_path_object)
+        get_users_route_function_db_cursor = get_users_route_function_db_connection.cursor()
+        user_detail_rows = get_users_route_function_db_cursor.execute('''
             SELECT
                 p.user_first_name,
                 p.user_last_name,
@@ -35,13 +35,13 @@ def users_route_function(database_file_path: str, records_limit: int) -> dict:
             JOIN profiles AS p ON p.user_id = u.user_id
             LIMIT ?
         ''', (records_limit,)).fetchall()
-        users_route_function_db_connection.close()
+        get_users_route_function_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '3', 'message' : str(error)}
 
     # Reconstructing Birth Date And Building Response Data:S4
     try:
-        users_route_function_response_data = [
+        get_users_route_function_response_data = [
             {
                 'user_first_name' : str(user_detail_row[0]),
                 'user_last_name' : str(user_detail_row[1]),
@@ -56,7 +56,7 @@ def users_route_function(database_file_path: str, records_limit: int) -> dict:
             for user_detail_row in user_detail_rows
         ]
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Users-Route-Function', 'step' : '4', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Get-Users-Route-Function', 'step' : '4', 'message' : str(error)}
 
     # Returning JSON Response:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Users-Route-Function', 'step' : '5', 'message' : users_route_function_response_data}
+    return {'status' : 'SUCCESS', 'file_name' : 'Get-Users-Route-Function', 'step' : '5', 'message' : get_users_route_function_response_data}

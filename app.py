@@ -12,9 +12,9 @@ if __name__ == '__main__':
     try:
         sys.path.append(str(Path.cwd()))
         from createrecords.createdummyrecords import create_dummy_records
-        from apiendpoint.databaseroute import database_route_function
-        from apiendpoint.homeroute import home_route_function
-        from apiendpoint.usersroute import users_route_function
+        from apiendpoint.getdatabaseroute import get_database_route_function
+        from apiendpoint.gethomeroute import get_home_route_function
+        from apiendpoint.getusersroute import get_users_route_function
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
         sys.exit(1)
@@ -56,12 +56,12 @@ if __name__ == '__main__':
     @flask_app.route('/', methods = ['GET'])
     def home():
         try:
-            home_route_function_response = home_route_function()
-            if home_route_function_response['status'] == 'SUCCESS':
-                return jsonify({'message' : home_route_function_response['message']}), 200
-            elif home_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{home_route_function_response['file_name']}:{home_route_function_response['step']}] - {home_route_function_response['message']}")
-                return jsonify({'message' : home_route_function_response['message']}), 500
+            get_home_route_function_response = get_home_route_function()
+            if get_home_route_function_response['status'] == 'SUCCESS':
+                return jsonify({'message' : get_home_route_function_response['message']}), 200
+            elif get_home_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{get_home_route_function_response['file_name']}:{get_home_route_function_response['step']}] - {get_home_route_function_response['message']}")
+                return jsonify({'message' : get_home_route_function_response['message']}), 500
             else:
                 return jsonify({'message' : 'Unknown Status'}), 500
         except Exception as error:
@@ -72,12 +72,12 @@ if __name__ == '__main__':
     @flask_app.route('/database', methods = ['GET'])
     def database():
         try:
-            database_route_function_response = database_route_function(database_file_path = str(database_file_path))
-            if database_route_function_response['status'] == 'SUCCESS':
-                return jsonify({'records' : database_route_function_response['message']}), 200
-            elif database_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{database_route_function_response['file_name']}:{database_route_function_response['step']}] - {database_route_function_response['message']}")
-                return jsonify({'message' : database_route_function_response['message']}), 500
+            get_database_route_function_response = get_database_route_function(database_file_path = str(database_file_path))
+            if get_database_route_function_response['status'] == 'SUCCESS':
+                return jsonify({'records' : get_database_route_function_response['message']}), 200
+            elif get_database_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{get_database_route_function_response['file_name']}:{get_database_route_function_response['step']}] - {get_database_route_function_response['message']}")
+                return jsonify({'message' : get_database_route_function_response['message']}), 500
             else:
                 return jsonify({'message' : 'Unknown Status'}), 500
         except Exception as error:
@@ -88,17 +88,16 @@ if __name__ == '__main__':
     @flask_app.route('/api/users', methods = ['GET'])
     def users():
         try:
-            records_query_value = request.args.get('records', '10')
             try:
-                records_limit = int(records_query_value)
+                records_limit = int(request.args.get('records', '10'))
             except ValueError:
                 return jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400
-            users_route_function_response = users_route_function(database_file_path = str(database_file_path), records_limit = records_limit)
-            if users_route_function_response['status'] == 'SUCCESS':
-                return jsonify({'records' : users_route_function_response['message']}), 200
-            elif users_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{users_route_function_response['file_name']}:{users_route_function_response['step']}] - {users_route_function_response['message']}")
-                return jsonify({'message' : users_route_function_response['message']}), 500
+            get_users_route_function_response = get_users_route_function(database_file_path = str(database_file_path), records_limit = records_limit)
+            if get_users_route_function_response['status'] == 'SUCCESS':
+                return jsonify({'records' : get_users_route_function_response['message']}), 200
+            elif get_users_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{get_users_route_function_response['file_name']}:{get_users_route_function_response['step']}] - {get_users_route_function_response['message']}")
+                return jsonify({'message' : get_users_route_function_response['message']}), 500
             else:
                 return jsonify({'message' : 'Unknown Status'}), 500
         except Exception as error:

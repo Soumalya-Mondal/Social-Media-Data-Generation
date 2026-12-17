@@ -44,9 +44,9 @@ The codebase has three main responsibilities:
 | `createrecords/createdummyrecords.py` | Defines `create_dummy_records(database_file_path, env_file_path)` to reset the specified database and execute the complete generation pipeline |
 | `createrecords/supportscripts/*.py` | Six reusable modules for schema creation and record generation |
 | `app.py` | Executable Flask application; generates records at startup, exits on generation errors, and registers `GET /`, `GET /database`, and `GET /api/users` |
-| `apiendpoint/homeroute.py` | Defines `home_route_function()` to supply the welcome result |
-| `apiendpoint/databaseroute.py` | Defines `database_route_function(database_file_path)` to query row counts for all six tables |
-| `apiendpoint/usersroute.py` | Defines `users_route_function(database_file_path, records_limit)` to query limited account/profile details with a formatted birth date |
+| `apiendpoint/gethomeroute.py` | Defines `get_home_route_function()` to supply the welcome result |
+| `apiendpoint/getdatabaseroute.py` | Defines `get_database_route_function(database_file_path)` to query row counts for all six tables |
+| `apiendpoint/getusersroute.py` | Defines `get_users_route_function(database_file_path, records_limit)` to query limited account/profile details with a formatted birth date |
 | JSON output | Welcome message from `GET /`, table counts from `GET /database`, and user details from `GET /api/users`; other record types and custom exports require manual SQLite queries |
 
 `create_dummy_records()` calls all six stages in the following order, stopping when a stage returns an error:
@@ -105,9 +105,9 @@ Each post stores its author directly in `posts.user_id`; there is no separate au
 Social-Media-Data-Generation/
 ├── app.py                          # Generate records, then register routes and start Flask
 ├── apiendpoint/
-│   ├── homeroute.py                 # Welcome-response helper for GET /
-│   ├── databaseroute.py             # Six-table row-count helper for GET /database
-│   └── usersroute.py                # Limited user details and formatted birth dates
+│   ├── gethomeroute.py              # Welcome-response helper for GET /
+│   ├── getdatabaseroute.py          # Six-table row-count helper for GET /database
+│   └── getusersroute.py             # Limited user details and formatted birth dates
 ├── createrecords/
 │   ├── createdummyrecords.py        # Callable create_dummy_records() orchestration
 │   └── supportscripts/
@@ -136,7 +136,7 @@ The tree includes runtime-generated paths: `database/` and `DummySocialMedia.db`
 
 ### Function reference
 
-Schema and generation functions return `dict[str, str]` using the [shared response contract](#response-contract-and-error-handling). The API helpers use the same metadata fields, but successful `message` values differ: `database_route_function()` returns a dictionary of table counts, and `users_route_function()` returns a list of user-detail dictionaries rather than a string.
+Schema and generation functions return `dict[str, str]` using the [shared response contract](#response-contract-and-error-handling). The API helpers use the same metadata fields, but successful `message` values differ: `get_database_route_function()` returns a dictionary of table counts, and `get_users_route_function()` returns a list of user-detail dictionaries rather than a string.
 
 | Module | Function signature | Responsibility |
 | --- | --- | --- |
@@ -147,9 +147,9 @@ Schema and generation functions return `dict[str, str]` using the [shared respon
 | `createrecords.supportscripts.postsgenerator` | `posts_generator(database_file_path: str, post_count: int)` | Insert post records |
 | `createrecords.supportscripts.postlikes` | `post_likes(database_file_path: str)` | Insert user–post reactions |
 | `createrecords.supportscripts.commentsgenerator` | `comments_generator(database_file_path: str, comment_count: int)` | Insert comments for randomly selected posts and users |
-| `apiendpoint.homeroute` | `home_route_function()` | Return the welcome message and internal success metadata |
-| `apiendpoint.databaseroute` | `database_route_function(database_file_path: str)` | Query current counts for `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` |
-| `apiendpoint.usersroute` | `users_route_function(database_file_path: str, records_limit: int)` | Join `users` and `profiles` on `user_id`, apply `LIMIT ?`, and return string-valued details with a formatted birth date |
+| `apiendpoint.gethomeroute` | `get_home_route_function()` | Return the welcome message and internal success metadata |
+| `apiendpoint.getdatabaseroute` | `get_database_route_function(database_file_path: str)` | Query current counts for `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` |
+| `apiendpoint.getusersroute` | `get_users_route_function(database_file_path: str, records_limit: int)` | Join `users` and `profiles` on `user_id`, apply `LIMIT ?`, and return string-valued details with a formatted birth date |
 
 For direct calls, initialize the schema and generate accounts/profiles before posts, then generate reactions and comments. Follow generation only depends on accounts. The generators do not initialize missing tables for you. See the [programmatic generation example](#alternative-generate-a-separate-dataset-programmatically) for a complete sequence that preserves the main database.
 
@@ -414,7 +414,7 @@ Other settings are currently defined in code:
 | Comment text generation | `Faker.text(max_nb_chars=300)` |
 | Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, reactions, and comment user/post selection; Faker for synthetic content |
 
-There is no project-defined environment variable for the database path, random seed, time zone, Flask host, or Flask port. Support functions, `database_route_function()`, and `users_route_function()` accept a database path directly; `users_route_function()` also requires a `records_limit` argument with no default. The HTTP route supplies `10` when `records` is omitted. `create_dummy_records()` accepts the database file path and `.env` path. `app.py` derives its database and configuration paths from the **current working directory**, not its script location, and passes the same database path to generation and both database-backed route helpers. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
+There is no project-defined environment variable for the database path, random seed, time zone, Flask host, or Flask port. Support functions, `get_database_route_function()`, and `get_users_route_function()` accept a database path directly; `get_users_route_function()` also requires a `records_limit` argument with no default. The HTTP route supplies `10` when `records` is omitted. `create_dummy_records()` accepts the database file path and `.env` path. `app.py` derives its database and configuration paths from the **current working directory**, not its script location, and passes the same database path to generation and both database-backed route helpers. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
 
 ## HTTP endpoints
 
@@ -435,7 +435,7 @@ curl 'http://127.0.0.1:5000/api/users?records=25'
 
 ### `GET /` — welcome message
 
-`app.py` calls `home_route_function()` from `apiendpoint/homeroute.py` and returns only its message:
+`app.py` calls `get_home_route_function()` from `apiendpoint/gethomeroute.py` and returns only its message:
 
 ```json
 {
@@ -447,7 +447,7 @@ The welcome helper returns internal `status`, `file_name`, and `step` metadata a
 
 ### `GET /database` — table row counts
 
-`app.py` calls `database_route_function(database_file_path)` from `apiendpoint/databaseroute.py`. The helper opens the configured SQLite file, runs `SELECT COUNT(*)` for `users`, `profiles`, `follows`, `posts`, `likes`, and `comments`, closes the connection on success, and returns the counts in its internal `message` field. The route exposes that dictionary under **`records`**:
+`app.py` calls `get_database_route_function(database_file_path)` from `apiendpoint/getdatabaseroute.py`. The helper opens the configured SQLite file, runs `SELECT COUNT(*)` for `users`, `profiles`, `follows`, `posts`, `likes`, and `comments`, closes the connection on success, and returns the counts in its internal `message` field. The route exposes that dictionary under **`records`**:
 
 ```json
 {
@@ -467,9 +467,9 @@ This is an illustrative response for the example configuration; the follow count
 You can also call the helper without starting Flask or regenerating data:
 
 ```python
-from apiendpoint.databaseroute import database_route_function
+from apiendpoint.getdatabaseroute import get_database_route_function
 
-result = database_route_function(
+result = get_database_route_function(
     database_file_path="database/DummySocialMedia.db",
 )
 if result["status"] != "SUCCESS":
@@ -481,7 +481,7 @@ Unlike the read-only inspection examples below, this helper uses an ordinary `sq
 
 ### `GET /api/users` — user details
 
-`app.py` reads `records` from the query string (default `"10"`), converts it with `int()`, and calls `users_route_function(database_file_path, records_limit)` from `apiendpoint/usersroute.py`. The helper joins `users` and `profiles` on `user_id`, applies a parameterized SQL `LIMIT ?`, fetches the selected rows, and closes the connection on success. It converts the non-date response values with `str()` and reconstructs a birth date from the stored year, month, and day using `datetime(...).strftime('%d-%b-%Y')`. The list is returned in the helper's internal `message` field and exposed by the route under **`records`**:
+`app.py` reads `records` from the query string (default `"10"`), converts it with `int()`, and calls `get_users_route_function(database_file_path, records_limit)` from `apiendpoint/getusersroute.py`. The helper joins `users` and `profiles` on `user_id`, applies a parameterized SQL `LIMIT ?`, fetches the selected rows, and closes the connection on success. It converts the non-date response values with `str()` and reconstructs a birth date from the stored year, month, and day using `datetime(...).strftime('%d-%b-%Y')`. The list is returned in the helper's internal `message` field and exposed by the route under **`records`**:
 
 ```json
 {
@@ -536,9 +536,9 @@ If a selected profile contains an invalid calendar date, reconstruction fails at
 You can also call the helper without starting Flask or regenerating data:
 
 ```python
-from apiendpoint.usersroute import users_route_function
+from apiendpoint.getusersroute import get_users_route_function
 
-result = users_route_function(
+result = get_users_route_function(
     database_file_path="database/DummySocialMedia.db",
     records_limit=10,
 )
@@ -549,7 +549,7 @@ print(result["message"])
 
 The direct helper requires both arguments; it does not supply the HTTP default or parse a query string. For direct calls, pass an integer `records_limit`; the same SQLite zero/negative-limit behavior applies.
 
-Like `database_route_function()`, this helper uses an ordinary SQLite connection rather than read-only mode. A missing database file can be created empty if its parent directory exists; the helper then returns an error because the required tables are absent. It does not create tables, insert records, or check database integrity.
+Like `get_database_route_function()`, this helper uses an ordinary SQLite connection rather than read-only mode. A missing database file can be created empty if its parent directory exists; the helper then returns an error because the required tables are absent. It does not create tables, insert records, or check database integrity.
 
 ### HTTP errors and server settings
 
@@ -771,7 +771,7 @@ The generator does not enforce post visibility, account status, follow relations
 
 ## Response contract and error handling
 
-`create_dummy_records()`, the schema initializer, and all generator functions return the same four string-valued fields. `home_route_function()` follows that contract too. Both database-backed API helpers use the same fields, but successful `message` values differ: `database_route_function()` returns a `dict[str, int]` of table counts, and `users_route_function()` returns a `list[dict[str, str]]` of user details:
+`create_dummy_records()`, the schema initializer, and all generator functions return the same four string-valued fields. `get_home_route_function()` follows that contract too. Both database-backed API helpers use the same fields, but successful `message` values differ: `get_database_route_function()` returns a `dict[str, int]` of table counts, and `get_users_route_function()` returns a `list[dict[str, str]]` of user details:
 
 | Field | Meaning |
 | --- | --- |
@@ -987,7 +987,7 @@ PY
 | `GET /api/users` returns an empty list or fewer records than requested | `records=0` returns no rows. Otherwise, the limit is only an upper bound and the inner join only includes accounts with matching profiles. Check table counts and earlier generation errors; a schema-only database returns `{"records": []}`. |
 | A negative `records` value returns every user | Expected SQLite behavior: a negative `LIMIT` is unlimited. Use a positive integer for a bounded response; the application does not enforce a positive range or maximum. |
 | `/api/users` returns `user_birth_date` instead of separate date components, or omits `user_id` | Expected: the 9-field response formats the stored birth date with `%d-%b-%Y` (for example, `15-Jun-1995`) and omits identifiers. Query SQLite directly if you need numeric date components, identifiers, or other fields. |
-| A direct `users_route_function()` call reports a missing `records_limit` argument | Pass both `database_file_path` and an integer `records_limit`. Only the HTTP route supplies the default of `10`; the helper has no default. |
+| A direct `get_users_route_function()` call reports a missing `records_limit` argument | Pass both `database_file_path` and an integer `records_limit`. Only the HTTP route supplies the default of `10`; the helper has no default. |
 | Flask does not start after a generation error | Expected: `app.py` logs the error and exits with status `1`. Fix the reported component/stage and inspect or back up the database before retrying; a new startup can reset it again. |
 | `flask --app app run` cannot find an application | The Flask object is created inside `app.py`'s main block, not at import time. Use `uv run --locked app.py`; no importable WSGI application is currently provided. |
 | Server startup reports that port 5000 is in use | Stop the conflicting service, or change the explicit port in `app.py` if needed. The project provides no command-line or environment setting for the server port. |
@@ -1045,7 +1045,7 @@ PY
 
 ## Development notes
 
-The repository currently contains no automated test suite or configured CI workflow. Flask is a direct dependency, and `app.py` implements startup generation and registers three routes backed by `apiendpoint/homeroute.py`, `apiendpoint/databaseroute.py`, and `apiendpoint/usersroute.py`. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `database_route_function(database_file_path=...)` and `users_route_function(database_file_path=..., records_limit=10)` with that sample path to check the API helpers without starting the application. The former returns counts; the latter returns a limited user-detail list with 9 string-valued fields, including a formatted `user_birth_date`.
+The repository currently contains no automated test suite or configured CI workflow. Flask is a direct dependency, and `app.py` implements startup generation and registers three routes backed by `apiendpoint/gethomeroute.py`, `apiendpoint/getdatabaseroute.py`, and `apiendpoint/getusersroute.py`. For a manual smoke test that preserves an existing main database, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `get_database_route_function(database_file_path=...)` and `get_users_route_function(database_file_path=..., records_limit=10)` with that sample path to check the API helpers without starting the application. The former returns counts; the latter returns a limited user-detail list with 9 string-valued fields, including a formatted `user_birth_date`.
 
 Known implementation limitations include:
 
