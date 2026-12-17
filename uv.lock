@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.15"
 
 [[package]]
@@ -100,14 +100,14 @@ wheels = [
 
 [[package]]
 name = "faker"
-version = "40.69.0"
+version = "40.70.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/72/22/c373b8a022703829f3aafe5dbc800b47d465b35626dcddea7a61004b1480/faker-40.69.0.tar.gz", hash = "sha256:1ccba55ab7fcdd47cff18d9e6454130e700b3785c2d4723d66c8180e4883665e", size = 2043132, upload-time = "2026-12-02T18:34:45.463Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/24/1f/3ca8bed4d240b863b788c4eaf2f03f2180e2056ec3cdd9c2ba2c765d2200/faker-40.70.0.tar.gz", hash = "sha256:45e61c3e26ea22dff096002c381a4367738dbeb15d25f84f446c0a97c4af7c5f", size = 2043364, upload-time = "2026-12-17T15:22:01.115Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9a/62/ba061ce0b3bf5e107d636591b3d03fb4b3511f5595ab863ff0b831e1a70f/faker-40.69.0-py3-none-any.whl", hash = "sha256:3e6b21ef41b436474114ea2a6bd31ed835c23a68e80ba69ca4ef341c9578401c", size = 2075094, upload-time = "2026-12-02T18:34:43.601Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/b3/3a04c8e22b7c3c77aa6236962f450d565390864072c4fd80c9ea41098f9a/faker-40.70.0-py3-none-any.whl", hash = "sha256:548fb4c701f0f274cb9b79a8a93d65f11ded4c07771ee59bd50024a40dcd0eda", size = 2075161, upload-time = "2026-12-17T15:21:59.265Z" },
 ]
 
 [[package]]
