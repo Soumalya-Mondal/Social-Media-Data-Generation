@@ -58,8 +58,8 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                 generated_user_id,
                 faker_object.email(),
                 password_hasher.hash(generated_user_id),
-                secrets.choice([0, 1]),
-                secrets.choice(['active', 'suspended']),
+                secrets.choice(['true', 'false']),
+                secrets.choice(['active', 'suspended', 'deleted']),
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
         users_generator_db_connection.commit()

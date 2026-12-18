@@ -42,7 +42,7 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
                 user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 16),
                 user_email TEXT NOT NULL DEFAULT 'default@default.com' CHECK (user_email LIKE '%@%'),
                 user_password_hash TEXT NOT NULL CHECK (length(user_password_hash) <= 100),
-                user_is_verified INTEGER DEFAULT 0 CHECK (user_is_verified IN (0, 1)),
+                user_is_verified TEXT DEFAULT 'false' CHECK (user_is_verified IN ('true', 'false')),
                 user_account_status TEXT DEFAULT 'active' CHECK (user_account_status IN ('active', 'suspended', 'deleted')),
                 row_created_at TEXT NOT NULL
             )

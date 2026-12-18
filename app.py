@@ -103,8 +103,7 @@ if __name__ == '__main__':
                 return response
 
             # Calling "get_users_route_function" Function
-            requested_fields = ['user_first_name', 'user_country_code', 'user_city', 'user_bio']
-            get_users_route_function_response = get_users_route_function(dummy_database_file_path = str(dummy_database_file_path), records_limit = records_limit, requested_fields = requested_fields)
+            get_users_route_function_response = get_users_route_function(dummy_database_file_path = str(dummy_database_file_path), records_limit = records_limit)
             if get_users_route_function_response['status'] == 'SUCCESS':
                 response = (jsonify({'records' : get_users_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')

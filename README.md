@@ -2,12 +2,12 @@
 
 **A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and exploring relational data models.**
 
-The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. Profiles include SQLite-generated usernames and formatted birth dates, plus country names and ISO 3166-1 alpha-3 country codes. The standalone `createdummyrecords.py` script initializes and populates the databases. A separate Flask application, `app.py`, serves a JSON welcome response with host system information, per-table row counts, a four-field user summary, posts with author names, and a nine-field profile selected by user ID. User and post lists have configurable record limits, but their HTTP response fields are fixed. Handled requests are logged to a separate SQLite database. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
+The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. Profiles include SQLite-generated usernames and formatted birth dates, plus country names and ISO 3166-1 alpha-3 country codes. Accounts store verification as `'true'`/`'false'` text and can have `'active'`, `'suspended'`, or `'deleted'` status. The standalone `createdummyrecords.py` script initializes and populates the databases. A separate Flask application, `app.py`, serves a JSON welcome response with host system information, per-table row counts, 16-field account/profile details, posts with author names, and a nine-field profile selected by user ID. User and post lists have configurable record limits, but their HTTP response fields are fixed. Handled requests are logged to a separate SQLite database. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
 > [!IMPORTANT]
-> **From the repository root, install dependencies, configure `.env`, create the required directories with `mkdir -p database log`, run `uv run --locked createdummyrecords.py`, and then start the API with `uv run --locked app.py`.** Generation and serving are separate operations: `app.py` does not initialize tables, generate records, or reset either database. `GET /` returns a welcome message and system information, `GET /database` returns row counts for the six social-media tables, `GET /api/users` returns up to 10 four-field user summaries, and `GET /api/posts` returns up to 10 posts with `author`, `post_title`, and `post_body`. Both list endpoints accept `?records=25` and ignore `fields`. `GET /api/profile?userid=<user-id>` returns a top-level 9-field object; missing or empty `userid` returns HTTP `400`, while an unmatched nonempty ID returns HTTP `200` with a default email and `Unknown` placeholders. Inspect all generation output and validate the databases before serving them: the generator currently continues after errors and prints its final success line unconditionally.
+> **From the repository root, install dependencies, configure `.env`, create the required directories with `mkdir -p database log`, run `uv run --locked createdummyrecords.py`, and then start the API with `uv run --locked app.py`.** Generation and serving are separate operations: `app.py` does not initialize tables, generate records, or reset either database. `GET /` returns a welcome message and system information, `GET /database` returns row counts for the six social-media tables, `GET /api/users` returns up to 10 records with all 16 account/profile fields (including `user_id`), and `GET /api/posts` returns up to 10 posts with `author`, `post_title`, and `post_body`. Both list endpoints accept `?records=25` and ignore `fields`. `GET /api/profile?userid=<user-id>` returns a top-level 9-field object; missing or empty `userid` returns HTTP `400`, while an unmatched nonempty ID returns HTTP `200` with a default email and `Unknown` placeholders. Inspect all generation output and validate the databases before serving them: the generator currently continues after errors and prints its final success line unconditionally.
 
 > [!WARNING]
 > **Running `createdummyrecords.py` attempts to delete and recreate both `database/DummySocialMedia.db` and `log/ServerLog.db`.** Back up any data and request logs you need before generation, and stop the Flask server and other database users first. Restarting `app.py` alone preserves the existing dataset and logs. The generator has no reset confirmation or dry-run mode, and even invalid configuration does not prevent it from reaching the reset stage.
@@ -49,7 +49,7 @@ The codebase has four main responsibilities:
 | `app.py` | Executable Flask application against existing databases; registers `GET /`, `GET /database`, `GET /api/users`, `GET /api/posts`, and `GET /api/profile` without running generation |
 | `apiendpoint/gethomeroute.py` | Defines `get_home_route_function()` to supply the welcome result and host CPU, memory, storage, and OS information |
 | `apiendpoint/getdatabaseroute.py` | Defines `get_database_route_function(dummy_database_file_path)` to query row counts for all six tables |
-| `apiendpoint/getusersroute.py` | Defines `get_users_route_function(dummy_database_file_path, records_limit, requested_fields=None)` to validate optional field selection for direct Python calls and return four-field user summaries; the HTTP route always requests all four fields |
+| `apiendpoint/getusersroute.py` | Defines `get_users_route_function(dummy_database_file_path, records_limit, requested_fields=None)` to return 16 string-valued account/profile fields by default and validate optional field selection for direct Python calls; the HTTP route uses the default full field list |
 | `apiendpoint/getpostroute.py` | Defines `get_post_route_function(database_file_path, records_limit)` to return limited posts joined with profile names, with `author`, `post_title`, and `post_body` fields and `Unknown` fallbacks |
 | `apiendpoint/getprofileroute.py` | Defines `get_profile_route_function(database_file_path, user_id)` to return one joined account/profile dictionary, with a default email and `Unknown` values when no match exists |
 | `log/writeserverlog.py` | Defines `write_server_log(...)` to append request metadata to the separate `server_log` table |
@@ -105,7 +105,7 @@ The diagram shows the intended two-command workflow. The generator prints each s
 
 The parent directories of both database files must already exist; neither script nor `db_table_create()` creates them. The generator attempts to delete both existing files before schema initialization. A log-schema failure can therefore leave both previous database files deleted. Starting only `app.py` does not repair missing files or tables: `/` can still succeed, data routes can return HTTP `500`, and request logging can fail silently.
 
-The welcome helper reads host system information without querying the social-media database. `/database` queries the current table counts on each request. `/api/users` queries a fixed four-field user summary, while `/api/posts` queries posts joined with author profile names. These two list endpoints use a request-specific record limit (default `10`) and ignore `fields`. The user helper still supports field selection when called directly from Python. `/api/profile` queries a single joined account/profile record using the required `userid` parameter. All five route handlers also attempt to write a request log. None of the data-query helpers checks integrity, enforces relationships, or verifies that counts match the generation configuration.
+The welcome helper reads host system information without querying the social-media database. `/database` queries the current table counts on each request. `/api/users` queries 16 account/profile columns, including user IDs, account state, and stored generated birth dates, while `/api/posts` queries posts joined with author profile names. These two list endpoints use a request-specific record limit (default `10`) and ignore `fields`. The user helper supports field selection when called directly from Python. `/api/profile` queries a single joined account/profile record using the required `userid` parameter. All five route handlers also attempt to write a request log. None of the data-query helpers checks integrity, enforces relationships, or verifies that counts match the generation configuration.
 
 Each post stores its author directly in `posts.user_id`; there is no separate author-mapping stage.
 
@@ -117,7 +117,7 @@ Social-Media-Data-Generation/
 ├── apiendpoint/
 │   ├── gethomeroute.py              # Welcome and host system-information helper for GET /
 │   ├── getdatabaseroute.py          # Six-table row-count helper for GET /database
-│   ├── getusersroute.py             # Four-field user summaries; direct-call field selection
+│   ├── getusersroute.py             # 16-field account/profile details; direct-call field selection
 │   ├── getpostroute.py              # Limited post titles/bodies with title-cased author names
 │   └── getprofileroute.py           # Single profile by user ID; placeholder object when unmatched
 ├── createdummyrecords.py           # Standalone destructive reset and generation script
@@ -162,7 +162,7 @@ Schema and generation functions return `dict[str, str]` using the [shared respon
 | `createrecords.commentsgenerator` | `comments_generator(dummy_database_file_path: str, comment_count: int)` | Insert comments for randomly selected posts and users |
 | `apiendpoint.gethomeroute` | `get_home_route_function()` | Return the welcome message, host system information, and internal success metadata |
 | `apiendpoint.getdatabaseroute` | `get_database_route_function(dummy_database_file_path: str)` | Query current counts for `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` |
-| `apiendpoint.getusersroute` | `get_users_route_function(dummy_database_file_path: str, records_limit: int, requested_fields: list \| None = None)` | Validate optional field selection, join `users` and `profiles` on `user_id`, apply `LIMIT ?`, and return selected fields from the four-field summary with `Unknown` fallbacks |
+| `apiendpoint.getusersroute` | `get_users_route_function(dummy_database_file_path: str, records_limit: int, requested_fields: list \| None = None)` | Validate optional field selection, join `users` and `profiles` on `user_id`, apply `LIMIT ?`, and return all or selected fields from the 16-field detail record with per-field fallbacks |
 | `apiendpoint.getpostroute` | `get_post_route_function(database_file_path: str, records_limit: int)` | Join `posts` and `profiles` on `user_id`, apply `LIMIT ?`, and return string-valued author names, titles, and bodies |
 | `apiendpoint.getprofileroute` | `get_profile_route_function(database_file_path: str, user_id: str)` | Join `users` and `profiles`, query `WHERE u.user_id = ?`, and return one 9-field profile dictionary or the same keys with a default email and `Unknown` placeholders |
 | `log.writeserverlog` | `write_server_log(log_database_file_path: str, request_method: str, request_path: str, request_parameter: str, response_status_code: int, client_ip: str)` | Append a timestamped request log; return `None` on success or an error dictionary on failure |
@@ -241,18 +241,18 @@ cp .env.example .env
 Its settings are:
 
 ```dotenv
-USERS_COUNT=5000
-FOLLOWERS_COUNT=4000
-POSTS_COUNT=20000
-LIKES_COUNT=1000000
-COMMENTS_COUNT=100000
+USERS_COUNT=10000
+FOLLOWERS_COUNT=9000
+POSTS_COUNT=200000
+LIKES_COUNT=10000000
+COMMENTS_COUNT=1000000
 ```
 
-These values match both `.env.example` and the fallback defaults in `createdummyrecords.py`. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. `LIKES_COUNT` is the **total reaction target**, including both `Like` and `Dislike` rows, not a per-user or per-post count. The generator retries duplicate samples until it inserts `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` unique pairs. These values produce **1,000,000 reaction rows** out of 100,000,000 possible pairs and **100,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow, reaction, and comment counts may be zero. `app.py` does not load `.env` or read these counts.
+These values match `.env.example`, **not** the smaller fallback defaults in `createdummyrecords.py`; the [configuration table](#configuration) lists both. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. `LIKES_COUNT` is the **total reaction target**, including both `Like` and `Dislike` rows, not a per-user or per-post count. The generator retries duplicate samples until it inserts `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` unique pairs. The example values produce **10,000,000 reaction rows** out of 2,000,000,000 possible pairs and **1,000,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow, reaction, and comment counts may be zero. `app.py` does not load `.env` or read these counts.
 
-If you already have a `.env` from an older version, update its counts to the defaults above or keep your own overrides. Add `LIKES_COUNT=1000000` if it is missing; when omitted, it defaults to `1000000` rather than automatically requesting every possible reaction pair. Set `LIKES_COUNT` to at least `USERS_COUNT × POSTS_COUNT` to generate the full matrix.
+If you already have a `.env` from an older version, update its counts to the example values above or keep your own overrides. Add `LIKES_COUNT=10000000` to match the current example; when omitted from both `.env` and the process environment, it falls back to `1000000` rather than automatically requesting every possible reaction pair. Set `LIKES_COUNT` to at least `USERS_COUNT × POSTS_COUNT` only if you deliberately need the full matrix; the example user/post counts would produce 2,000,000,000 reaction rows.
 
-The default dataset includes 5,000 Argon2 password hashes and 1,000,000 reaction inserts, so the generation command can take noticeable time. For a faster first run, use the [smaller trial dataset](#optional-use-a-smaller-trial-dataset) below; its counts intentionally override these defaults. Flask starts only when you run the separate server command.
+The example dataset includes 10,000 Argon2 password hashes, 200,000 multi-paragraph posts, 10,000,000 reaction inserts, and 1,000,000 comments, so generation can take substantial time, memory, and disk space. For a faster first run, use the [smaller trial dataset](#optional-use-a-smaller-trial-dataset) below; its counts intentionally override the example configuration and fallback defaults. Flask starts only when you run the separate server command.
 
 ### 3. Prepare storage and preserve existing data
 
@@ -296,11 +296,11 @@ With the example configuration and no existing database, a successful run prints
 
 ```text
 SUCCESS - Table Created Successfully
-SUCCESS - 5000 User(s) Generated And Inserted Successfully
+SUCCESS - 10000 User(s) Generated And Inserted Successfully
 SUCCESS - <actual-follow-count> Follower(s) Generated And Inserted Successfully
-SUCCESS - 20000 Post(s) Generated And Inserted Successfully
-SUCCESS - 1000000 Post Like(s) Generated And Inserted Successfully
-SUCCESS - 100000 Comment(s) Generated And Inserted Successfully
+SUCCESS - 200000 Post(s) Generated And Inserted Successfully
+SUCCESS - 10000000 Post Like(s) Generated And Inserted Successfully
+SUCCESS - 1000000 Comment(s) Generated And Inserted Successfully
 SUCCESS - Dummy Records Created Successfully
 ```
 
@@ -313,7 +313,7 @@ SUCCESS - Existing Database File Removed: "DummySocialMedia.db"
 SUCCESS - Existing Log Database File Removed: "ServerLog.db"
 ```
 
-The resulting social-media database contains six application tables, and `log/ServerLog.db` contains the separate `server_log` table. With the example configuration, a successful fresh run inserts 5,000 accounts and 5,000 profiles, up to 4,000 follows, 20,000 posts, 1,000,000 reactions, and 100,000 comments. The message `Post Like(s)` counts both `Like` and `Dislike` rows. Each generator execution attempts to replace both database files; server restarts do not. A failed reset can leave either existing file in place. See [Inspecting and validating the database](#inspecting-and-validating-the-database) for read-only checks.
+The resulting social-media database contains six application tables, and `log/ServerLog.db` contains the separate `server_log` table. With the example configuration, a successful fresh run inserts 10,000 accounts and 10,000 profiles, up to 9,000 follows, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments. The message `Post Like(s)` counts both `Like` and `Dislike` rows. Each generator execution attempts to replace both database files; server restarts do not. A failed reset can leave either existing file in place. See [Inspecting and validating the database](#inspecting-and-validating-the-database) for read-only checks.
 
 ### 5. Start the API against the generated databases
 
@@ -323,7 +323,7 @@ uv run --locked app.py
 
 Alternatively, run `uv run --locked python -m app` from the repository root. These server commands do not generate data, load the generation counts, reset files, or initialize tables. Restarting the server reuses the existing dataset and appends to the existing request log.
 
-Visit `http://127.0.0.1:5000/` for the welcome message and host system information, `/database` for table counts, `/api/users` for up to 10 four-field user summaries, or `/api/posts` for up to 10 posts with author names, titles, and bodies. Append `?records=25` to either list endpoint to request more; neither supports HTTP field selection. Use `/api/profile?userid=<user-id>` for one profile; obtain a generated ID with the [read-only profile lookup query](#get-apiprofile--profile-lookup-by-user-id), since `/api/users` omits IDs. Each handled GET attempts to append a row to `log/ServerLog.db`. Press **Ctrl+C** to stop the server.
+Visit `http://127.0.0.1:5000/` for the welcome message and host system information, `/database` for table counts, `/api/users` for up to 10 records with 16 account/profile fields, or `/api/posts` for up to 10 posts with author names, titles, and bodies. Append `?records=25` to either list endpoint to request more; neither supports HTTP field selection. Use `/api/profile?userid=<user-id>` for one profile; copy a `user_id` from `/api/users` or obtain one with the [read-only profile lookup query](#get-apiprofile--profile-lookup-by-user-id). Each handled GET attempts to append a row to `log/ServerLog.db`. Press **Ctrl+C** to stop the server.
 
 ### Optional: use a smaller trial dataset
 
@@ -369,7 +369,7 @@ if result["status"] == "ERROR":
 The initializer uses `CREATE TABLE IF NOT EXISTS`. It creates `server_log` in the log database first, then the six social-media tables in the other database, but **does not migrate, validate, or replace existing table definitions**. Use distinct files for these two schemas.
 
 > [!CAUTION]
-> An older `profiles` table will not gain `user_birth_date` or `user_country_code`, nor will its existing defaults change, just by calling `db_table_create()` again. The current user generator inserts `user_country_code`, so it can fail against an older schema after committing account rows. For experiments, choose fresh database paths. To preserve and upgrade existing data, back up both files and perform a separate migration. Running `createdummyrecords.py` recreates the schema by deleting the databases, not by migrating them; starting `app.py` does neither.
+> Existing tables are not upgraded just by calling `db_table_create()` again. An older `users` table may still constrain `user_is_verified` to integer values `0`/`1`, which are incompatible with the current generator's `'true'`/`'false'` values. An older `profiles` table will not gain `user_birth_date` or `user_country_code`, nor will its existing defaults change. The current user generator inserts `user_country_code`, so a profile-schema mismatch can fail after account rows have been committed. For experiments, choose fresh database paths. To preserve and upgrade existing data, back up both files and perform a separate migration, including conversion of old verification values. Running `createdummyrecords.py` recreates the schema by deleting the databases, not by migrating them; starting `app.py` does neither.
 
 ### Alternative: generate a separate dataset programmatically
 
@@ -419,15 +419,15 @@ The sample database has the same 5-user/3-post/10-reaction/8-comment counts as t
 
 The main block in `createdummyrecords.py` calls `load_dotenv()` with `<current-working-directory>/.env`, then reads the following environment variables. `app.py` does not load this file or read generation counts:
 
-| Variable | Default | Parsing | Current effect |
-| --- | --- | --- | --- |
-| `USERS_COUNT` | `5000` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
-| `FOLLOWERS_COUNT` | `4000` | `int(...)` | Number of random follow-generation attempts |
-| `POSTS_COUNT` | `20000` | `int(...)` | Number of post records to generate |
-| `LIKES_COUNT` | `1000000` | `int(...)` | Total unique reaction target (`Like` and `Dislike` combined), capped at `USERS_COUNT × POSTS_COUNT` on a fresh run |
-| `COMMENTS_COUNT` | `100000` | `int(...)` | Number of comment records to generate |
+| Variable | Script fallback | `.env.example` value | Parsing | Current effect |
+| --- | --- | --- | --- | --- |
+| `USERS_COUNT` | `5000` | `10000` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
+| `FOLLOWERS_COUNT` | `4000` | `9000` | `int(...)` | Number of random follow-generation attempts |
+| `POSTS_COUNT` | `20000` | `200000` | `int(...)` | Number of post records to generate |
+| `LIKES_COUNT` | `1000000` | `10000000` | `int(...)` | Total unique reaction target (`Like` and `Dislike` combined), capped at `USERS_COUNT × POSTS_COUNT` on a fresh run |
+| `COMMENTS_COUNT` | `100000` | `1000000` | `int(...)` | Number of comment records to generate |
 
-All five counts are parsed sequentially in one `try` block before database initialization. An invalid integer, including an invalid `LIKES_COUNT`, prints an `ERROR - [Create-Dummy-Records:S4]` diagnostic, but the script **continues to database deletion and later stages**. Counts assigned before the failure can still be used, while unassigned counts cause further errors; there is no safe validation-only path. Existing process environment variables take precedence over `.env` under the default `load_dotenv()` behavior. A missing `.env` is not itself an error; process values and fallback defaults still apply. `.env.example` provides 5,000 users, 4,000 follow attempts, 20,000 posts, 1,000,000 reactions, and 100,000 comments. No positive-range validation is implemented. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, `LIKES_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows. Validate configuration and back up both databases before executing the generator.
+All five counts are parsed sequentially in one `try` block before database initialization. An invalid integer, including an invalid `LIKES_COUNT`, prints an `ERROR - [Create-Dummy-Records:S4]` diagnostic, but the script **continues to database deletion and later stages**. Counts assigned before the failure can still be used, while unassigned counts cause further errors; there is no safe validation-only path. Existing process environment variables take precedence over `.env` under the default `load_dotenv()` behavior. A missing `.env` is not itself an error; process values and script fallbacks still apply. `.env.example` is not loaded automatically: copying it to `.env` selects 10,000 users, 9,000 follow attempts, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments unless process values override them. If neither source supplies a variable, its smaller script fallback applies independently. No positive-range validation is implemented. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, `LIKES_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows. Validate configuration and back up both databases before executing the generator.
 
 Zero or negative user/post counts do not provide a supported schema-only mode for `createdummyrecords.py`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `LIKES_COUNT=0` and `COMMENTS_COUNT=0` skip their respective inserts, but both generators still check their user/post prerequisites. Negative follow/reaction/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
 
@@ -443,17 +443,19 @@ Other settings are currently defined in code:
 | Flask bind address and port | `0.0.0.0:5000` (all network interfaces); use `http://127.0.0.1:5000/` locally |
 | Flask debug and reloader settings | `debug=True`, `use_reloader=False` |
 | User-detail response limit | `/api/users` defaults to `10`; override with the `records` query parameter, which is parsed with `int()` |
-| User-detail response fields | Always `user_first_name`, `user_country_code`, `user_city`, and `user_bio` over HTTP; `fields` is ignored; direct Python helper calls can select a subset |
+| User-detail response fields | All 16 fields listed in the [user endpoint reference](#get-apiusers--user-details), including `user_id`, email, verification/account status, and profile details; all values are strings; `fields` is ignored over HTTP; direct Python helper calls can select a subset |
 | Post-detail response limit | `/api/posts` defaults to `10`; override with the `records` query parameter, which is parsed with `int()` |
 | Post-detail response fields | Always `author`, `post_title`, and `post_body`; no `fields` selection |
 | Profile lookup parameter | `/api/profile` requires a nonempty `userid`; its value is passed unchanged to the parameterized user-ID query |
-| Profile lookup response | One top-level object with 9 profile fields, distinct from the four-field `/api/users` summary; an unmatched ID returns HTTP `200` with a default email and `Unknown` placeholders; `records` and `fields` are ignored |
+| Profile lookup response | One top-level object with 9 profile fields, a subset of the 16 `/api/users` fields; an unmatched ID returns HTTP `200` with a default email and `Unknown` placeholders; `records` and `fields` are ignored |
 | Post author response format | First and last names each use `(value or 'Unknown').title()` and are joined with a single space |
 | Stored profile birth-date format | SQLite derives `profiles.user_birth_date` from the three birth-date components using `printf()` and fixed English month abbreviations, such as `15-Jun-1995` |
-| Profile birth-date response format | Only the profile helper reconstructs `user_birth_date` from the three stored components with `strftime('%d-%b-%Y')`, rather than selecting the generated column; month abbreviations depend on the process locale; `/api/users` does not return a birth date |
+| Profile birth-date response format | `/api/users` selects the stored generated `user_birth_date` column with fixed English month abbreviations; `/api/profile` instead reconstructs the date from the three components with `strftime('%d-%b-%Y')`, whose month abbreviations depend on the process locale |
 | Generated profile country code | `pycountry.countries.lookup(generated_country).alpha_3`; if country generation or lookup fails, both `user_country` and `user_country_code` are set to `'Unknown'` |
 | Profile text defaults | `user_first_name`, `user_last_name`, `user_address`, `user_city`, `user_country`, `user_country_code`, and `user_bio` default to `'Unknown'` in the schema |
 | Account email default | `users.user_email` defaults to `'default@default.com'` in the schema; the generator supplies a Faker email |
+| Account verification | `users.user_is_verified` is `TEXT`, defaults to `'false'`, and permits `'true'` or `'false'` when non-null; the generator randomly selects either string |
+| Account status generation | The generator randomly selects `'active'`, `'suspended'`, or `'deleted'`; API queries do not filter by status |
 | Post text defaults | `post_title` and `post_body` default to `'Unknown'`; the generator and post helper also use this fallback for empty text |
 | Generated timestamp time zone | `Asia/Kolkata`; ISO 8601 text with a `+05:30` offset |
 | Generated user/post identifier format | 16 characters from uppercase ASCII letters, lowercase ASCII letters, and digits |
@@ -461,7 +463,7 @@ Other settings are currently defined in code:
 | Comment text generation | `Faker.text(max_nb_chars=300)` |
 | Randomness | `secrets` for identifiers, verification/account status, follow pairs, post authors/visibility, reactions, and comment user/post selection; Faker for synthetic content |
 
-There is no project-defined environment variable for either database path, random seed, time zone, Flask host, or Flask port. Support functions and database-backed API helpers accept a social-media database path directly; `db_table_create()` additionally requires a log database path. The user and post helpers both require a `records_limit` argument with no default. `get_users_route_function()` also accepts an optional `requested_fields` list (default `None`, meaning all four available fields). The HTTP list routes supply `10` when `records` is omitted; the user route supplies a hard-coded list of all four fields rather than reading `fields` from the query string. The post and profile helpers name their path parameter `database_file_path`, not `dummy_database_file_path`; `get_profile_route_function()` additionally requires `user_id`, supplied by the HTTP route's `userid` parameter. Both executable scripts derive their database paths from the **current working directory**, not their script locations. `createdummyrecords.py` also resolves `.env` there and provides no custom-path function or CLI. `app.py` passes the social-media database path to its four data-query helpers and the log path to the request logger. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
+There is no project-defined environment variable for either database path, random seed, time zone, Flask host, or Flask port. Support functions and database-backed API helpers accept a social-media database path directly; `db_table_create()` additionally requires a log database path. The user and post helpers both require a `records_limit` argument with no default. `get_users_route_function()` also accepts an optional `requested_fields` list (default `None`, meaning all 16 available fields). The HTTP list routes supply `10` when `records` is omitted; the user route omits `requested_fields` and uses the helper's full default list rather than reading `fields` from the query string. The post and profile helpers name their path parameter `database_file_path`, not `dummy_database_file_path`; `get_profile_route_function()` additionally requires `user_id`, supplied by the HTTP route's `userid` parameter. Both executable scripts derive their database paths from the **current working directory**, not their script locations. `createdummyrecords.py` also resolves `.env` there and provides no custom-path function or CLI. `app.py` passes the social-media database path to its four data-query helpers and the log path to the request logger. Its server settings are explicit `Flask.run()` arguments, not a CLI configuration interface.
 
 ## HTTP endpoints
 
@@ -483,7 +485,7 @@ Replace the illustrative `AbCdEf123456GhIj` value with a generated `users.user_i
 | --- | --- | --- |
 | `GET` | `/` | HTTP `200` with a JSON welcome message and host system information |
 | `GET` | `/database` | HTTP `200` with JSON row counts for all six application tables |
-| `GET` | `/api/users` | HTTP `200` with up to 10 four-field user summaries; `records` overrides the limit and `fields` is ignored |
+| `GET` | `/api/users` | HTTP `200` with up to 10 records containing all 16 string-valued account/profile fields; `records` overrides the limit and `fields` is ignored |
 | `GET` | `/api/posts` | HTTP `200` with up to 10 posts joined with profile names; each record contains `author`, `post_title`, and `post_body`, and `records` overrides the limit |
 | `GET` | `/api/profile?userid=<user-id>` | HTTP `200` with a top-level 9-field profile object; an unmatched nonempty ID returns a default email and `Unknown` placeholders; missing or empty `userid` returns HTTP `400` |
 
@@ -521,17 +523,17 @@ The `GB`-labelled values use binary division (`1024**3`, technically GiB). The h
 ```json
 {
   "records": {
-    "users": 5000,
-    "profiles": 5000,
-    "follows": 3999,
-    "posts": 20000,
-    "likes": 1000000,
-    "comments": 100000
+    "users": 10000,
+    "profiles": 10000,
+    "follows": 8999,
+    "posts": 200000,
+    "likes": 10000000,
+    "comments": 1000000
   }
 }
 ```
 
-This is an illustrative response for the example configuration; the follow count varies and is at most `4000`. The endpoint reports the current database contents, which can differ from `.env` if you have not regenerated after changing counts. Despite the `records` key, the values are **integer row counts**, not lists of account, profile, follow, post, reaction, or comment records. The endpoint accepts no filtering, pagination, or table-selection parameters, performs no regeneration, and runs fresh count queries on every request. Use [`GET /api/users`](#get-apiusers--user-details) for account/profile details, [`GET /api/posts`](#get-apiposts--post-details) for post details, or the [SQLite queries and export example](#queries-for-the-current-schema) for other record types and custom fields.
+This is an illustrative response for the example configuration; the follow count varies and is at most `9000`. The endpoint reports the current database contents, which can differ from `.env` if you have not regenerated after changing counts. Despite the `records` key, the values are **integer row counts**, not lists of account, profile, follow, post, reaction, or comment records. The endpoint accepts no filtering, pagination, or table-selection parameters, performs no regeneration, and runs fresh count queries on every request. Use [`GET /api/users`](#get-apiusers--user-details) for account/profile details, [`GET /api/posts`](#get-apiposts--post-details) for post details, or the [SQLite queries and export example](#queries-for-the-current-schema) for other record types and custom fields.
 
 You can also call the helper without starting Flask or regenerating data:
 
@@ -550,37 +552,57 @@ Unlike the read-only inspection examples below, this helper uses an ordinary `sq
 
 ### `GET /api/users` — user details
 
-`app.py` reads `records` from the query string (default `"10"`), converts it with `int()`, and calls `get_users_route_function(dummy_database_file_path, records_limit, requested_fields)` from `apiendpoint/getusersroute.py` with this hard-coded field list:
+`app.py` reads `records` from the query string (default `"10"`), converts it with `int()`, and calls `get_users_route_function(dummy_database_file_path, records_limit)` from `apiendpoint/getusersroute.py`. It does not pass `requested_fields`, so the helper returns its full default list of **16 account/profile fields**.
 
-```python
-["user_first_name", "user_country_code", "user_city", "user_bio"]
-```
-
-The helper validates the list before connecting to SQLite, joins `users` and `profiles` on `user_id`, applies a parameterized SQL `LIMIT ?`, fetches the four selected columns, and closes the connection on success. Each value is converted with `str(value or 'Unknown')`. It does **not** query or reconstruct birth dates. The list is returned in the helper's internal `message` field and exposed by the route under **`records`**:
+The helper validates any direct-call field selection before connecting to SQLite, joins `users` and `profiles` on `user_id`, applies a parameterized SQL `LIMIT ?`, and fetches the 16 selected columns using `sqlite3.Row`. It closes the connection on success, builds each detail dictionary with per-field defaults for SQL `NULL` or empty strings, and converts **every value to a string**. It selects the stored generated `profiles.user_birth_date` column; unlike the profile helper, it does not reconstruct a Python date. The list is returned in the helper's internal `message` field and exposed by the route under **`records`**:
 
 ```json
 {
   "records": [
     {
+      "user_id": "AbCdEf123456GhIj",
+      "user_email": "jane.doe@example.com",
+      "user_is_verified": "true",
+      "user_account_status": "active",
       "user_first_name": "Jane",
-      "user_country_code": "USA",
+      "user_last_name": "Doe",
+      "user_name": "janedoe",
+      "user_birth_day": "15",
+      "user_birth_month": "6",
+      "user_birth_year": "1995",
+      "user_birth_date": "15-Jun-1995",
+      "user_address": "123 Example Street",
       "user_city": "Example City",
+      "user_country": "United States",
+      "user_country_code": "USA",
       "user_bio": "Fictional profile text."
     }
   ]
 }
 ```
 
-This example shows one fictional record, not the complete response. A successful fresh run with `USERS_COUNT=5000` returns 10 records for `/api/users`, or up to 25 for `/api/users?records=25`. Every HTTP record contains exactly these four fields:
+This example shows one fictional record, not the complete record list. A successful fresh run with `USERS_COUNT=10000` returns 10 records for `/api/users`, or up to 25 for `/api/users?records=25`. Every HTTP record contains exactly these 16 fields:
 
-| Field | Source | JSON value |
+| Field | Source | JSON value and fallback |
 | --- | --- | --- |
-| `user_first_name` | `profiles.user_first_name` | String |
-| `user_country_code` | `profiles.user_country_code` | String; ISO 3166-1 alpha-3 code when country lookup succeeds, otherwise `"Unknown"` |
-| `user_city` | `profiles.user_city` | String |
-| `user_bio` | `profiles.user_bio` | String |
+| `user_id` | `users.user_id` | String; fallback `"Unknown"` |
+| `user_email` | `users.user_email` | String; fallback `"default@default.com"` |
+| `user_is_verified` | `users.user_is_verified` | String; generated values `"true"` or `"false"`; fallback `"false"` |
+| `user_account_status` | `users.user_account_status` | String; generated values `"active"`, `"suspended"`, or `"deleted"`; fallback `"active"` |
+| `user_first_name` | `profiles.user_first_name` | String; fallback `"Unknown"` |
+| `user_last_name` | `profiles.user_last_name` | String; fallback `"Unknown"` |
+| `user_name` | `profiles.user_name` | String; stored generated username; fallback `"Unknown"` |
+| `user_birth_day` | `profiles.user_birth_day` | String, such as `"15"`; fallback `"1"` |
+| `user_birth_month` | `profiles.user_birth_month` | String, such as `"6"`; fallback `"1"` |
+| `user_birth_year` | `profiles.user_birth_year` | String, such as `"1995"`; fallback `"1900"` |
+| `user_birth_date` | `profiles.user_birth_date` | String with fixed English month abbreviation, such as `"15-Jun-1995"`; fallback `"01-Jan-1900"` |
+| `user_address` | `profiles.user_address` | String; fallback `"Unknown"` |
+| `user_city` | `profiles.user_city` | String; fallback `"Unknown"` |
+| `user_country` | `profiles.user_country` | String; fallback `"Unknown"` |
+| `user_country_code` | `profiles.user_country_code` | String; ISO 3166-1 alpha-3 code when lookup succeeds; fallback `"Unknown"` |
+| `user_bio` | `profiles.user_bio` | String; fallback `"Unknown"` |
 
-SQL `NULL` or empty strings in any of these selected fields become `"Unknown"`, not JSON `null` or the literal string `"None"`. The response does **not** include last names, emails, usernames, birth dates or date components, street addresses, country names, internal row IDs, `user_id`, password hashes, verification/account status, or timestamps. Use [`/api/profile`](#get-apiprofile--profile-lookup-by-user-id) for the nine-field profile by user ID, or SQLite for additional fields. The inner join omits accounts without a matching profile. If the tables exist but there are no matching rows, the route returns HTTP `200` with `{"records": []}`; missing tables instead produce an error.
+Fallbacks apply only when the selected value is SQL `NULL` or an empty string, not to every false-like value; for example, an integer `0` from an older database is serialized as `"0"`, not replaced or normalized to `"false"`. Birth-date components are JSON strings, not numbers, and verification is a JSON string, not a boolean. The response does **not** include internal row IDs, password hashes, or timestamps. Copy a returned `user_id` into [`/api/profile?userid=<user-id>`](#get-apiprofile--profile-lookup-by-user-id) for the nine-field single-profile response, or use SQLite for additional fields. The inner join omits accounts without a matching profile. If the tables exist but there are no matching rows, the route returns HTTP `200` with `{"records": []}`; missing tables instead produce an error.
 
 #### The `records` query parameter
 
@@ -596,22 +618,22 @@ Only integer parsing is validated for `records`; there is **no positive-range ch
 
 #### The `fields` query parameter
 
-**HTTP field selection is not supported.** `app.py` does not read or validate `fields`; it always requests all four summary fields from the helper. For example:
+**HTTP field selection is not supported.** `app.py` does not read or validate `fields`; it uses the helper's default of all 16 account/profile fields. For example:
 
 ```bash
 curl 'http://127.0.0.1:5000/api/users?records=1&fields=user_first_name'
 ```
 
-This still returns a record with `user_first_name`, `user_country_code`, `user_city`, and `user_bio`, not just `user_first_name`.
+This still returns all 16 fields per matching record, not just `user_first_name`.
 
 | Request | Current behavior |
 | --- | --- |
-| `/api/users` or `/api/users?fields=` | Returns all four summary fields per matching record |
-| `/api/users?fields=user_first_name` | Ignores `fields` and returns all four summary fields |
+| `/api/users` or `/api/users?fields=` | Returns all 16 account/profile fields per matching record |
+| `/api/users?fields=user_first_name` | Ignores `fields` and returns all 16 account/profile fields |
 | `/api/users?fields=,` or `/api/users?fields=%20` | Ignores `fields`; does not return empty objects |
-| `/api/users?fields=user_id`, `/api/users?fields=user_email`, or `/api/users?fields=*` | Ignores the unsupported names; they do not cause field-validation errors over HTTP |
+| `/api/users?fields=user_id`, `/api/users?fields=user_email`, or `/api/users?fields=*` | Ignores `fields` regardless of whether the names are supported by the Python helper; returns all 16 fields without HTTP field-validation errors |
 
-Field selection remains available **only through direct Python calls** to the helper, using `requested_fields`. Its default field list comes from a set, so default key order is not guaranteed; Flask may sort JSON keys during serialization, and clients should use names rather than rely on key order.
+Field selection remains available **only through direct Python calls** to the helper, using `requested_fields`. Its default field list is ordered as in the table above, and direct-call subsets retain the first occurrence of each requested name. Flask may sort JSON keys during serialization, so clients should use names rather than rely on HTTP key order.
 
 The route does not regenerate data or enforce account status, authentication, or access-control rules. `/api/posts` returns post details, and [`/api/profile`](#get-apiprofile--profile-lookup-by-user-id) looks up a single profile by user ID. There are no follow, reaction, or comment HTTP endpoints.
 
@@ -630,9 +652,9 @@ if result["status"] != "SUCCESS":
 print(result["message"])
 ```
 
-The direct helper requires `dummy_database_file_path` and `records_limit`; it does not supply the HTTP record-limit default or parse a query string. For direct calls, pass an integer `records_limit`; the same SQLite zero/negative-limit behavior applies. Omit `requested_fields` or pass `None` for all four fields, pass a list of exact, case-sensitive names for a subset, or pass `[]` for an empty dictionary per matching row. Duplicates are removed while retaining the first occurrence. The helper does not split comma-separated strings or trim field names.
+The direct helper requires `dummy_database_file_path` and `records_limit`; it does not supply the HTTP record-limit default or parse a query string. For direct calls, pass an integer `records_limit`; the same SQLite zero/negative-limit behavior applies. Omit `requested_fields` or pass `None` for all 16 fields, pass a list of exact, case-sensitive names from the table above for a subset, or pass `[]` for an empty dictionary per matching row. Duplicates are removed while retaining the first occurrence. The helper does not split comma-separated strings or trim field names.
 
-Names outside the four-field set, including `user_id`, `user_email`, and `user_birth_date`, return an `ERROR` at helper step `"3"` **before any database connection**. There are no aliases or wildcard support. Selecting a subset happens after the fixed four-column query and full summary construction; it does not reduce SQL query work. These direct-call behaviors are not exposed by the current HTTP route.
+`user_id`, `user_email`, `user_is_verified`, `user_account_status`, and `user_birth_date` are now valid direct-call field names, alongside the other fields listed above. Names outside this 16-field list, including `user_password_hash`, `row_created_at`, `id`, and `user_age`, return an `ERROR` at helper step `"3"` **before any database connection**. There are no aliases or wildcard support. Selecting a subset happens after the fixed 16-column query and full detail construction; it does not reduce SQL query work, and even `requested_fields=[]` still queries all 16 columns. These direct-call behaviors are not exposed by the current HTTP route.
 
 Like `get_database_route_function()`, this helper uses an ordinary SQLite connection rather than read-only mode. A missing database file can be created empty if its parent directory exists; the helper then returns an error because the required tables are absent. It does not create tables, insert records, or check database integrity.
 
@@ -652,7 +674,7 @@ Like `get_database_route_function()`, this helper uses an ordinary SQLite connec
 }
 ```
 
-This is an illustrative single record, not the complete default response or a full-length generated post. With the example configuration and successful fresh generation, `/api/posts` returns 10 of the 20,000 generated posts. Every record contains exactly these three string-valued fields:
+This is an illustrative single record, not the complete default response or a full-length generated post. With the example configuration and successful fresh generation, `/api/posts` returns 10 of the 200,000 generated posts. Every record contains exactly these three string-valued fields:
 
 | Field | Source and formatting |
 | --- | --- |
@@ -716,12 +738,12 @@ Replace the illustrative ID above with an actual `users.user_id` from the curren
   "user_birth_date": "15-Jun-1995",
   "user_address": "123 Example Street",
   "user_city": "Example City",
-  "user_country": "Example Country",
+  "user_country": "United States",
   "user_bio": "Fictional profile text."
 }
 ```
 
-These 9 fields are distinct from the four-field [`/api/users`](#get-apiusers--user-details) summary and are always returned together:
+These 9 fields form a subset of the 16 [`/api/users`](#get-apiusers--user-details) fields and are always returned together. The profile endpoint returns one top-level object rather than a list, and reconstructs the birth date instead of selecting the generated column:
 
 | Field | Source and fallback |
 | --- | --- |
@@ -768,7 +790,13 @@ Only presence and nonemptiness are checked by the route; it does not validate th
 
 #### Obtain an ID from the current dataset
 
-Neither `/api/users` nor `/api/profile` returns `user_id`. After successful generation, run this read-only query from the repository root, in another terminal if Flask is running:
+`/api/users` includes `user_id`, so after starting the API you can request one record and copy its ID:
+
+```bash
+curl 'http://127.0.0.1:5000/api/users?records=1'
+```
+
+`/api/profile` itself does not return `user_id`. To obtain an ID without starting Flask, run this read-only query from the repository root after successful generation:
 
 ```bash
 uv run --locked python - <<'PY'
@@ -824,7 +852,7 @@ Both `/api/users` and `/api/posts` return HTTP `400` before calling their helper
 }
 ```
 
-Neither list route validates the `fields` query parameter; it is ignored, so even unsupported names do not produce an HTTP field-validation error. The user helper can return `Invalid field(s): ['user_id']` for an invalid `requested_fields` list in a direct Python call, but the HTTP route supplies its own valid, fixed list.
+Neither list route validates the `fields` query parameter; it is ignored, so even unsupported names do not produce an HTTP field-validation error. The user helper can return `Invalid field(s): ['user_password_hash']` for an invalid `requested_fields` list in a direct Python call, but the HTTP route omits field selection and uses the helper's valid default list of 16 fields.
 
 The profile route returns HTTP `400` before calling its helper when `userid` is missing or empty:
 
@@ -954,10 +982,10 @@ All active record generators supply time-zone-aware ISO 8601 timestamps in `Asia
 | `user_id` | `TEXT` | Required, unique, exactly 16 characters |
 | `user_email` | `TEXT` | Required; default `'default@default.com'`; must match `LIKE '%@%'`; not unique |
 | `user_password_hash` | `TEXT` | Required, at most 100 characters |
-| `user_is_verified` | `INTEGER` | Default `0`; allowed non-null values: `0`, `1` |
+| `user_is_verified` | `TEXT` | Default `'false'`; allowed non-null values: `'true'`, `'false'` |
 | `user_account_status` | `TEXT` | Default `'active'`; allowed non-null values: `'active'`, `'suspended'`, `'deleted'` |
 
-The email check only verifies the presence of `@`; it is not comprehensive email validation, and duplicate emails are allowed. Verification and account-status fields have defaults and checks, but are not declared `NOT NULL`.
+The email check only verifies the presence of `@`; it is not comprehensive email validation, and duplicate emails are allowed. Verification and account-status fields have defaults and checks, but are not declared `NOT NULL`. Verification values are lowercase strings, not integer flags or JSON booleans. The user-list helper substitutes `'false'` and `'active'` for missing verification and account-status values, respectively; it does not migrate older integer verification values.
 
 ### `profiles` — public-facing profile information
 
@@ -987,7 +1015,7 @@ There is no inserted separator between the two names, and no uniqueness constrai
 
 SQLite computes `user_birth_date` with `printf('%02d-%s-%04d', ...)`, using the day, a `CASE` mapping of months `1`–`12` to `Jan`–`Dec`, and the year. For example, components `15`, `6`, and `1995` produce `15-Jun-1995`. Both `user_name` and `user_birth_date` are **stored generated columns**: omit them from manual `INSERT` and `UPDATE` assignments and supply or update their source columns instead. SQLite recalculates the generated values when their source values change.
 
-Birth-date checks validate individual components, not complete calendar dates. A manual date such as 31 February can be stored and formatted as `31-Feb-1995`, even though the profile helper rejects it during Python date reconstruction. The user-list helper does not select birth-date columns and is unaffected by such a date. There is no stored `user_age` column.
+Birth-date checks validate individual components, not complete calendar dates. A manual date such as 31 February can be stored and formatted as `31-Feb-1995`, even though the profile helper rejects it during Python date reconstruction. The user-list helper returns the stored components and formatted date without calendar validation, so it can return that invalid date with HTTP `200`. There is no stored `user_age` column.
 
 `user_country_code` is an ordinary writable text column, not a generated column or foreign key. The schema does not validate ISO membership, code length, or agreement with `user_country`; the generator performs the lookup in Python. Country codes are exposed by `/api/users`, but not by `/api/profile`.
 
@@ -1041,7 +1069,7 @@ There is no unique user–post constraint on comments, so a user may have multip
 
 The function runs in two phases.
 
-**Accounts:** for each requested user, it generates a unique 16-character ID, checking for collisions in `users`; generates an email using `Faker()` with its default locale; hashes the **user ID itself** with Argon2; randomly selects verification status `0` or `1` and account status `'active'` or `'suspended'`; and supplies a `row_created_at` timestamp. The account insertion loop is then committed. The schema also permits `'deleted'`, but the generator does not select it.
+**Accounts:** for each requested user, it generates a unique 16-character ID, checking for collisions in `users`; generates an email using `Faker()` with its default locale; hashes the **user ID itself** with Argon2; randomly selects verification text `'true'` or `'false'` and account status `'active'`, `'suspended'`, or `'deleted'`; and supplies a `row_created_at` timestamp. The account insertion loop is then committed. `'deleted'` is a stored status only: it does not remove the account, prevent profile/content generation, or exclude the account from API queries.
 
 **Profiles:** it fetches **all** IDs from `users`, then generates a first/last name, birth-date components, street address, city, country name/code, and bio for each. Birth years range from **1900 to 2024**, inclusive, with month lengths and leap years taken into account; there is no adult-age restriction or stored age. Bios use `Faker.text(max_nb_chars=200)` with newlines replaced by spaces. Each profile gets its own timestamp, and SQLite computes `user_name` from the two names and `user_birth_date` from the date components. Neither generated column is supplied in the insert. The profile insertion loop is committed separately.
 
@@ -1100,7 +1128,7 @@ reaction_count = min(likes_count, number_of_posts × number_of_users)
 
 It loads all IDs from `posts` and `users`, randomly selects pairs, tracks already selected pairs in an in-memory set, and retries duplicates until it reaches the capped target. Unlike follow generation, duplicate samples do not consume a fixed attempt budget. Each pair independently receives either `'Like'` or `'Dislike'` and a time-zone-aware `Asia/Kolkata` timestamp. It commits once after the insertion loop and reports the **actual inserted reaction count**.
 
-For the example configuration, this is `min(1000000, 5000 × 20000) = 1,000,000` reaction rows, or 1% of the possible pairs. A target of `100000000` or more produces all 100,000,000 possible pairs with those user/post counts. The target includes both reaction statuses and is not a per-post or per-user quota. Comments are generated separately in the next stage.
+For the example configuration, this is `min(10000000, 10000 × 200000) = 10,000,000` reaction rows, or 0.5% of the possible pairs. A target of `2000000000` or more produces all 2,000,000,000 possible pairs with those user/post counts, which is much more expensive. With no environment configuration, the script fallbacks instead produce `min(1000000, 5000 × 20000) = 1,000,000` reactions, or 1% of 100,000,000 possible pairs. The target includes both reaction statuses and is not a per-post or per-user quota. Comments are generated separately in the next stage.
 
 When the target is below the possible pair count, not every user reacts to every post; some users or posts may have no reactions. Authors may react to their own posts, regardless of post visibility, account status, or follow relationships. These are synthetic relationships, not a simulation of access-control rules. The function returns an error if no posts exist, then checks that users exist, **even when `likes_count=0`**. Zero or negative targets insert no reactions when both prerequisites are met; a target above the pair count is capped rather than rejected.
 
@@ -1202,7 +1230,7 @@ with closing(sqlite3.connect(database_uri, uri=True)) as connection:
 PY
 ```
 
-With positive user/post counts and non-negative follow/reaction/comment counts, a successful fresh full-pipeline run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example`, the counts are 5,000 users, 5,000 profiles, up to 4,000 follows, 20,000 posts, 1,000,000 reactions, and 100,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
+With positive user/post counts and non-negative follow/reaction/comment counts, a successful fresh full-pipeline run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example` copied to `.env` and no process overrides, the counts are 10,000 users, 10,000 profiles, up to 9,000 follows, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments. With no environment configuration, the script fallbacks produce 5,000 users/profiles, up to 4,000 follows, 20,000 posts, 1,000,000 reactions, and 100,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
 
 These checks cover only the social-media database. To inspect `server_log` in the other database, use the [read-only log inspection example](#read-only-log-inspection). The schema initializer creates that table but does not insert request logs.
 
@@ -1247,7 +1275,7 @@ JOIN profiles AS p ON p.user_id = u.user_id
 ORDER BY u.id;
 ```
 
-This query includes the stored generated birth date and country code. `/api/users` exposes the country code but no birth date; `/api/profile` reconstructs the date but omits the country code. `user_country_code` contains a three-letter ISO code when lookup succeeded or `'Unknown'` when it failed.
+This query includes the stored generated birth date and country code, both also exposed by `/api/users`. `/api/profile` reconstructs the date but omits the country code. `user_country_code` contains a three-letter ISO code when lookup succeeded or `'Unknown'` when it failed.
 
 **Posts with authors and reaction counts:**
 
@@ -1303,7 +1331,7 @@ These are inspection queries, not authorization-aware feed or API implementation
 
 **Export query results as JSON yourself:**
 
-`GET /api/users` exposes four fixed summary fields with a configurable `records` limit. `GET /api/profile?userid=<user-id>` exposes nine profile fields for one selected user as a top-level object. `GET /api/posts` exposes author names, titles, and bodies with a configurable `records` limit, while `GET /database` exposes table counts. No HTTP endpoint supports field selection. For additional fields, sorting, pagination, other tables, or file exports, query SQLite and serialize the results with Python's standard library. This read-only example prints up to 10 accounts and their profile names, including `user_id` (which both user/profile endpoints omit), without exposing password hashes:
+`GET /api/users` exposes 16 fixed account/profile fields, including `user_id`, with a configurable `records` limit. `GET /api/profile?userid=<user-id>` exposes nine profile fields for one selected user as a top-level object. `GET /api/posts` exposes author names, titles, and bodies with a configurable `records` limit, while `GET /database` exposes table counts. No HTTP endpoint supports field selection. For additional fields, sorting, pagination, other tables, or file exports, query SQLite and serialize the results with Python's standard library. This read-only example prints a custom three-field projection of up to 10 accounts in an explicit order, without exposing password hashes:
 
 ```bash
 uv run --locked python - <<'PY'
@@ -1343,15 +1371,16 @@ PY
 | `GET /database` returns numbers rather than record lists | Expected: its `records` field contains per-table integer row counts. Use `GET /api/users` for joined account/profile details or `GET /api/posts` for posts with author names, titles, and bodies. |
 | `GET /database` returns HTTP `500` | Inspect the console's `Get-Database-Route-Function` component/step and the response's `message`. Verify the configured file exists and contains all six tables. A missing file can be created empty by SQLite before the query fails. |
 | `GET /api/users` returns HTTP `400` | Supply an integer `records` query parameter or omit it for the default of `10`. Empty, decimal, and non-numeric values are rejected with `Invalid "records" Parameter; It Must Be An Integer.` |
-| `GET /api/users` returns HTTP `500` | Inspect the console's `Get-Users-Route-Function` component/step and the response's `message`. Database errors occur at step `"4"`; verify `users`, `profiles`, and all four selected profile columns exist. The route ignores `fields` and does not reconstruct dates. A missing file can be created empty before a query fails, and integers outside SQLite's supported binding range can also fail. |
+| `GET /api/users` returns HTTP `500` | Inspect the console's `Get-Users-Route-Function` component/step and the response's `message`. Database errors occur at step `"4"`; verify `users`, `profiles`, and all 16 selected columns exist, including `user_birth_date` and `user_country_code`. The route ignores `fields` and does not reconstruct dates. A missing file can be created empty before a query fails, and integers outside SQLite's supported binding range can also fail. |
 | `GET /api/users` returns only 10 records | Expected: the route defaults to `records=10`. Request a different positive limit, such as `/api/users?records=25`; the default limits the response, not the generated user count. |
 | `GET /api/users` returns an empty list or fewer records than requested | `records=0` returns no rows. Otherwise, the limit is only an upper bound and the inner join only includes accounts with matching profiles. Check table counts and earlier generation errors; a schema-only database returns `{"records": []}`. |
 | A negative `records` value returns every matching user or post | Expected SQLite behavior on both `/api/users` and `/api/posts`: a negative `LIMIT` is unlimited. Use a positive integer for a bounded response; the application does not enforce a positive range or maximum. |
-| `/api/users` omits emails, usernames, birth dates, addresses, or `user_id` | Expected: it returns only `user_first_name`, `user_country_code`, `user_city`, and `user_bio`. Use `/api/profile?userid=<user-id>` for the nine-field profile or SQLite for identifiers and additional columns. |
-| `user_country_code` appears in `/api/users` but not `/api/profile` | Expected: the user-summary helper includes it, while the nine-field profile helper omits it. The two endpoints have distinct response fields. |
-| The stored `user_birth_date` differs from the profile API date's month abbreviation | SQLite uses fixed English abbreviations, while the profile helper reconstructs dates with locale-dependent Python `strftime('%d-%b-%Y')`. `/api/users` does not return a birth date. |
-| `/api/users?fields=...` has no effect, even with unsupported names or `fields=,` | Expected: the HTTP route ignores `fields` and always returns all four summary fields. It does not reject unknown names or return empty objects for comma-only values. |
-| A direct `get_users_route_function()` call returns `Invalid field(s)` | `requested_fields` can contain only `user_first_name`, `user_country_code`, `user_city`, and `user_bio`. Names are case-sensitive and are not trimmed or split. Unsupported names return an `ERROR` at step `"3"`; this is not HTTP query-parameter behavior. |
+| `/api/users` still returns only four fields or omits email, birth date, or `user_id` | The current route returns all 16 account/profile fields. Restart the server after updating the source and verify that you are running the current `app.py` and helper; the reloader is disabled. A direct helper call can still intentionally select a subset. |
+| `user_country_code` appears in `/api/users` but not `/api/profile` | Expected: the 16-field user helper includes it, while the nine-field profile helper omits it. The two endpoints have different field lists. |
+| Birth components or verification values in `/api/users` are strings | Expected: every user-detail value is converted with `str()`. Verification is `"true"`/`"false"` text, not a JSON boolean; birth components are strings, not JSON numbers. Older integer verification values are returned as `"0"`/`"1"`, not automatically converted. |
+| The stored `user_birth_date` differs from the profile API date's month abbreviation | `/api/users` returns SQLite's stored date with fixed English abbreviations, while `/api/profile` reconstructs dates with locale-dependent Python `strftime('%d-%b-%Y')`. |
+| `/api/users?fields=...` has no effect, even with unsupported names or `fields=,` | Expected: the HTTP route ignores `fields` and always returns all 16 account/profile fields. It does not reject unknown names or return empty objects for comma-only values. |
+| A direct `get_users_route_function()` call returns `Invalid field(s)` | `requested_fields` can contain only names from the [16-field user reference](#get-apiusers--user-details). `user_id`, `user_email`, and `user_birth_date` are valid; `user_password_hash`, `row_created_at`, `id`, and `user_age` are not. Names are case-sensitive and are not trimmed or split. Unsupported names return an `ERROR` at step `"3"`; this is not HTTP query-parameter behavior. |
 | A direct `get_users_route_function()` call reports a missing `records_limit` argument | Pass both `dummy_database_file_path` and an integer `records_limit`. Only the HTTP route supplies the default of `10`; the helper has no default. |
 | `GET /api/posts` returns HTTP `400` | Supply an integer `records` query parameter or omit it for the default of `10`. Empty, decimal, and non-numeric values return the same invalid-records message as `/api/users`. |
 | `GET /api/posts` returns HTTP `500` | Inspect the `Get-Post-Route-Function` component/step and response message. Query errors occur at step `"3"`; verify the database contains `posts` and `profiles`. A missing file can be created empty before the query fails, and integers outside SQLite's supported binding range can also fail. |
@@ -1377,7 +1406,7 @@ PY
 | `comments` is empty | Starting `app.py` does not insert comments. After generation, check `COMMENTS_COUNT` and every stage's console output; with a positive count, a successful full run generates comments. |
 | `posts` is empty | Starting `app.py` does not insert posts. After generation, inspect console errors, `USERS_COUNT`, and `POSTS_COUNT`. The generator continues after earlier errors, so its final success line is not proof that posts were inserted. |
 | `likes` is empty or contains fewer rows than requested | Zero or negative `LIKES_COUNT` inserts no reactions; positive targets are capped at `USERS_COUNT × POSTS_COUNT`. A successful fresh run with positive user/post counts inserts exactly the capped target. Otherwise, inspect earlier generation errors. |
-| Users no longer react to every post | Expected when `LIKES_COUNT` is below the possible pair count. It defaults to `1000000`; set it to at least `USERS_COUNT × POSTS_COUNT` for a complete reaction matrix. |
+| Users no longer react to every post | Expected when `LIKES_COUNT` is below the possible pair count. The script fallback is `1000000`; the current `.env.example` sets `10000000`. Set it to at least `USERS_COUNT × POSTS_COUNT` only if you deliberately need a complete reaction matrix and can support its resource cost. |
 | `users` or `profiles` are empty after a run | Check the console for errors and verify `USERS_COUNT`. Zero or negative user counts create no new accounts. A schema-only `db_table_create()` call never inserts data. |
 | Fewer follows than `FOLLOWERS_COUNT` | The count is an attempt budget. Duplicate pairs are skipped without retries; self-follows are excluded. |
 | Follow generation reports `Cannot choose from an empty sequence` | There are no accounts to sample. Generate users first; `FOLLOWERS_COUNT=0` skips follow attempts but does not bypass the full pipeline's user/post prerequisites. For a schema-only database, call `db_table_create()` directly. |
@@ -1392,6 +1421,8 @@ PY
 | Previous database records or request logs disappear | `createdummyrecords.py` intentionally unlinks both fixed database files before initialization. Restore backups if available and preserve both files before future generation runs. `app.py` does not delete them. |
 | `cannot INSERT into generated column "user_name"` or `"user_birth_date"` | Manual or older code is supplying a generated column. Omit both from inserted values and update their source name/date columns instead; the current user generator already does this. |
 | An existing `profiles` table lacks `user_birth_date` or `user_country_code`, or profile insertion reports a missing `user_country_code` column | `CREATE TABLE IF NOT EXISTS` does not migrate older tables. Use fresh database paths for a new dataset, or back up and migrate existing data separately. The current user generator commits accounts before profile insertion, so a failure can leave unprofiled accounts. |
+| Account insertion fails a `user_is_verified` check on an older database | The current schema requires `'true'`/`'false'` text, while older tables may require integers `0`/`1`. The initializer does not alter existing definitions. Use fresh paths for experiments or back up and migrate the schema and stored values; do not run destructive regeneration on data you need to preserve. |
+| Generated accounts with `'deleted'` status still have profiles or appear in API responses | Expected: the generator now selects all three account statuses, and status is stored metadata. Neither generation nor the API filters out `'deleted'` or `'suspended'` accounts. |
 | Generated `user_country` and `user_country_code` are both `'Unknown'` | Country generation or `pycountry.countries.lookup()` failed. This per-profile exception is caught and replaced with placeholders; it does not by itself make generation return `ERROR`. |
 | `NOT NULL constraint failed: ...row_created_at` or `...row_inserted_at` | The six social-media tables require `row_created_at`; `server_log` requires `row_inserted_at`. Neither timestamp has a default. |
 | Identifier length check fails | Current user/post IDs and relationship IDs must be exactly 16 characters, not eight. |
@@ -1410,7 +1441,7 @@ PY
 ### Security and data handling
 
 - **Development data only:** fictional records and demo password hashes are not a production account system. The account generator's password input is the user ID, not an independently chosen secret.
-- **No authentication or authorization:** none of the five Flask endpoints has a login flow, permission layer, or visibility enforcement. `/database` exposes table counts; `/api/users` exposes first names, country codes, cities, and bios; `/api/profile` exposes names, email, username, formatted birth date, address, city, country, and bio for any matching supplied user ID; and `/api/posts` exposes author names, titles, and bodies regardless of visibility. No endpoint returns password hashes; restrict access if you point the helpers at non-synthetic data. Fixed summary fields, a response limit, or possession of a user ID are not access-control policies.
+- **No authentication or authorization:** none of the five Flask endpoints has a login flow, permission layer, or visibility enforcement. `/database` exposes table counts; `/api/users` exposes 16 fields including user IDs, emails, verification/account status, names, usernames, birth-date components and formatted dates, addresses, cities, countries/codes, and bios; `/api/profile` exposes nine profile fields for any matching supplied user ID; and `/api/posts` exposes author names, titles, and bodies regardless of visibility. Accounts with `'suspended'` or `'deleted'` status are not excluded. No endpoint returns password hashes or record timestamps; restrict access if you point the helpers at non-synthetic data. Fixed response fields, a response limit, or possession of a user ID are not access-control policies.
 - **Host information is public to callers:** `/` exposes the server's CPU count, total memory, root-filesystem capacity, and OS platform string without authentication.
 - **Request logs contain client metadata:** `ServerLog.db` stores client IP addresses and encoded query parameters without encryption, redaction, or per-row expiration. Logs accumulate across server restarts without a retention limit; a successful generator reset removes the entire file. Keep secrets out of URLs, back up logs before regeneration if needed, and apply your own access and retention policy.
 - **Development server only:** `app.py` enables Flask debug mode and binds to `0.0.0.0:5000`. Do not expose its debugger or development server to untrusted networks or use this configuration in production.
@@ -1420,7 +1451,7 @@ PY
 
 ### Performance and reproducibility
 
-- **Reaction volume is configurable:** for `U` users, `P` posts, and non-negative `L = LIKES_COUNT`, the active reaction generator inserts `min(L, U × P)` rows on a fresh database. The default 5,000 users and 20,000 posts allow 100,000,000 unique pairs, but the default target inserts only 1,000,000 reactions. Requesting the full matrix still scales multiplicatively.
+- **Reaction volume is configurable:** for `U` users, `P` posts, and non-negative `L = LIKES_COUNT`, the active reaction generator inserts `min(L, U × P)` rows on a fresh database. The example's 10,000 users and 200,000 posts allow 2,000,000,000 unique pairs, but its target inserts 10,000,000 reactions. The smaller script fallbacks allow 100,000,000 pairs and target 1,000,000 reactions. Requesting the full matrix still scales multiplicatively.
 - **Random pair rejection adds overhead:** reaction generation keeps an in-memory set proportional to the inserted target and retries duplicate samples. The closer the target is to all `N = U × P` possible pairs, the harder it is to sample unseen pairs. Collecting the full matrix takes approximately `N log N` draws in expectation; use a smaller `LIKES_COUNT` to limit density and cost.
 - **Argon2 is intentionally resource-intensive:** each generated account hash uses roughly 64 MiB of configured Argon2 working memory, along with the configured time cost and parallelism.
 - **Follow attempts are not an exact target:** duplicates consume the attempt budget, and rebuilding the non-self candidate list on each attempt adds work proportional to the user count. Large budgets do not guarantee a complete follow graph.
@@ -1429,7 +1460,7 @@ PY
 - **System information is collected on demand:** `/` calls `psutil` for CPU, RAM, and root-filesystem totals on each request rather than serving a cached snapshot.
 - **Request logging adds synchronous writes:** explicitly handled responses wait for a separate SQLite insert/commit attempt before returning. Log growth is unbounded across server restarts; the file is removed by a successful generator reset. Returned logging errors are ignored by the application; this is not a durable audit trail.
 - **User details have a configurable but uncapped limit:** `/api/users` applies SQL `LIMIT ?` and defaults to 10 rows, then builds the selected response list on each request. There is no maximum limit, offset/page/cursor pagination, or caching. Negative limits fetch all matching rows, and large positive limits can still increase memory usage and response size substantially.
-- **HTTP user fields are fixed:** `/api/users?fields=...` is ignored and does not reduce payload or query work. A direct helper call with `requested_fields` selects response keys only after fetching and constructing all four summary values; it does not reduce row count or provide database-level column projection.
+- **HTTP user fields are fixed:** `/api/users?fields=...` is ignored and does not reduce payload or query work. A direct helper call with `requested_fields` selects response keys only after fetching and constructing all 16 detail values; it does not reduce row count or provide database-level column projection.
 - **Post details have a configurable but uncapped limit:** `/api/posts` defaults to 10 rows and builds a joined author/title/body list on each request. Negative limits fetch all matching posts, and large positive limits can produce substantial payloads because generated bodies contain several paragraphs. There is no field selection, pagination, explicit ordering, or caching.
 - **Profile lookup queries on demand:** `/api/profile` runs a parameterized account/profile join and builds one 9-field object for each nonempty `userid` request. It does not cache profiles, select a field subset, or validate ID format; an unmatched ID still returns a successful placeholder response.
 - **No reproducible seed interface:** `secrets`-based identifiers and selections, Faker content, and randomly salted hashes vary between runs. Seeding Faker alone would not make the full dataset deterministic.
@@ -1440,9 +1471,9 @@ PY
 
 The repository currently contains no automated test suite or configured CI workflow. `createdummyrecords.py` is the standalone generation entry point, and `app.py` independently registers five routes backed by `apiendpoint/gethomeroute.py`, `apiendpoint/getdatabaseroute.py`, `apiendpoint/getusersroute.py`, `apiendpoint/getpostroute.py`, and `apiendpoint/getprofileroute.py`, with request logging through `log/writeserverlog.py`.
 
-For a manual smoke test that preserves both existing application databases, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `get_database_route_function(dummy_database_file_path=...)` and `get_users_route_function(dummy_database_file_path=..., records_limit=10)` with that sample path to check the API helpers without starting the application. The former returns counts; the latter returns a limited summary list with all four string-valued fields by default. Add `requested_fields=["user_first_name", "user_country_code"]` to check a subset, `requested_fields=[]` for empty objects, or `requested_fields=["user_id"]` for a field-validation error at step `"3"`. Over HTTP, check that `/api/users?fields=user_first_name` still returns all four fields.
+For a manual smoke test that preserves both existing application databases, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `get_database_route_function(dummy_database_file_path=...)` and `get_users_route_function(dummy_database_file_path=..., records_limit=10)` with that sample path to check the API helpers without starting the application. The former returns counts; the latter returns a limited detail list with all 16 string-valued fields by default. Add `requested_fields=["user_first_name", "user_country_code"]` to check a subset, `requested_fields=[]` for empty objects, `requested_fields=["user_id", "user_birth_date"]` for the newly supported fields, or `requested_fields=["user_password_hash"]` for a field-validation error at step `"3"`. Over HTTP, check that `/api/users?fields=user_first_name` still returns all 16 fields.
 
-Use `PRAGMA table_xinfo(profiles)` and the [account/profile query](#queries-for-the-current-schema) to inspect both stored generated columns, the `'Unknown'` text defaults, and generated country codes. Check that valid country lookups have alpha-3 codes and that failed lookups store `'Unknown'` in both country fields. `requested_fields=["user_country_code"]` should succeed and return only that field in a direct user-helper call; adding other database columns does not automatically expand the API field set. Schema defaults apply when a column is omitted, not when an explicit empty string or SQL `NULL` is supplied; generator/API fallbacks are separate behavior.
+Use `PRAGMA table_xinfo(profiles)` and the [account/profile query](#queries-for-the-current-schema) to inspect both stored generated columns, the `'Unknown'` text defaults, and generated country codes. Inspect `PRAGMA table_info(users)` to confirm `user_is_verified` is `TEXT` with default `'false'`, and query its values to check that generated accounts use `'true'`/`'false'`. The account generator can select `'active'`, `'suspended'`, and `'deleted'`; a small random sample need not contain all three. Check that valid country lookups have alpha-3 codes and that failed lookups store `'Unknown'` in both country fields. `requested_fields=["user_country_code"]` should succeed and return only that field in a direct user-helper call; adding other database columns does not automatically expand the API field list. Schema defaults apply when a column is omitted, not when an explicit empty string or SQL `NULL` is supplied; generator/API fallbacks are separate behavior.
 
 Call `get_post_route_function(database_file_path="database/sample_social_media.db", records_limit=10)` to check posts without starting the application. The sample has 3 posts, so a successful call returns 3 dictionaries containing `author`, `post_title`, and `post_body`. Try `records_limit=0` for an empty list or `records_limit=-1` for all matching posts; this helper has no field-selection argument.
 
@@ -1454,7 +1485,7 @@ Known implementation limitations include:
 
 - No application-level foreign-key enabling, generation-count range validation, positive/maximum API record-limit validation, reset confirmation, pipeline-wide transaction, or resumable generation.
 - Follow counts are attempt-based rather than guaranteed totals. Reactions have a configurable total target, capped at the possible user–post pairs, but no per-user/per-post quotas or visibility-aware sampling.
-- No threaded comments, visibility-aware sampling, general-purpose export helper, or follow/reaction/comment HTTP endpoints. `/api/users` provides a configurable result limit and four fixed summary fields; `/api/posts` provides a configurable limit and three fixed post-detail fields. Neither list endpoint provides HTTP field selection, row filtering, pagination, explicit ordering, or ID lookup; `/api/profile` provides single-user-ID lookup with all 9 profile fields, and `/database` provides counts only. The user helper supports direct-call selection from its four fields and rejects unknown names before querying. Profile lookup validates only nonemptiness, ignores `fields`/`records`, and returns a placeholder HTTP `200` object for unmatched IDs instead of `404`.
+- No threaded comments, visibility-aware sampling, general-purpose export helper, or follow/reaction/comment HTTP endpoints. `/api/users` provides a configurable result limit and 16 fixed string-valued account/profile fields; `/api/posts` provides a configurable limit and three fixed post-detail fields. Neither list endpoint provides HTTP field selection, row filtering, pagination, explicit ordering, or ID lookup; `/api/profile` provides single-user-ID lookup with all 9 profile fields, and `/database` provides counts only. The user helper supports direct-call selection from its 16 fields and rejects unknown names before querying. Profile lookup validates only nonemptiness, ignores `fields`/`records`, and returns a placeholder HTTP `200` object for unmatched IDs instead of `404`.
 - No importable full-pipeline function, Flask application factory/WSGI object, or production-server configuration. The generator continues after errors and prints a final success line unconditionally; the server performs no startup database validation. Neither script provides a pipeline rollback or restores deleted databases.
 - No automatic database-directory creation. Both file paths are required by the schema initializer, and the standalone generator attempts both resets before log-schema creation, so a log setup failure does not preserve the old dataset or logs.
 - No request-log rotation, redaction, complete access logging, or handling of returned logging errors in the routes. Host system information is exposed without authentication.
