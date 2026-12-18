@@ -100,8 +100,8 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                 generated_country = faker_object.country()
                 generated_country_code = pycountry.countries.lookup(generated_country).alpha_3
             except Exception:
-                generated_country = 'N/A'
-                generated_country_code = 'N/A'
+                generated_country = 'Unknown'
+                generated_country_code = 'Unknown'
 
             profiles_insert_db_cursor.execute('''
                 INSERT INTO profiles (
@@ -120,16 +120,16 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 profile_user_id,
-                faker_object.first_name(),
-                faker_object.last_name(),
+                faker_object.first_name() or 'Unknown',
+                faker_object.last_name() or 'Unknown',
                 profile_birth_day,
                 profile_birth_month,
                 profile_birth_year,
-                faker_object.street_address(),
-                faker_object.city(),
-                generated_country,
-                generated_country_code,
-                faker_object.text(max_nb_chars = 200).replace('\n', ' '),
+                faker_object.street_address() or 'Unknown',
+                faker_object.city() or 'Unknown',
+                generated_country or 'Unknown',
+                generated_country_code or 'Unknown',
+                faker_object.text(max_nb_chars = 200).replace('\n', ' ') or 'Unknown',
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
         profiles_insert_db_connection.commit()

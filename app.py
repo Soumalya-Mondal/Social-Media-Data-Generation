@@ -122,16 +122,8 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
 
-            # Fetching "fields" URL Parameter
-            try:
-                fields_query_value = request.args.get('fields')
-                requested_fields = [field.strip() for field in fields_query_value.split(',') if field.strip()] if fields_query_value else None
-            except Exception:
-                response = (jsonify({'message' : 'Invalid "fields" Parameter; It Must Be A Comma-Separated String.'}), 400)
-                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
-                return response
-
             # Calling "get_users_route_function" Function
+            requested_fields = ['user_first_name', 'user_country_code', 'user_city', 'user_bio']
             get_users_route_function_response = get_users_route_function(dummy_database_file_path = str(dummy_database_file_path), records_limit = records_limit, requested_fields = requested_fields)
             if get_users_route_function_response['status'] == 'SUCCESS':
                 response = (jsonify({'records' : get_users_route_function_response['message']}), 200)

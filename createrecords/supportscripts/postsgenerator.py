@@ -49,14 +49,14 @@ def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str,
                     break
 
             # Generate Random Post Title Text
-            post_title = ' '.join(faker_object.words(nb = faker_object.random_int(min = 10, max = 20))).capitalize()
+            post_title = ' '.join(faker_object.words(nb = faker_object.random_int(min = 10, max = 20))).capitalize() or 'Unknown'
 
             # Generate Random Post Body Text
             post_body_paragraphs = []
             for _ in range(faker_object.random_int(min = 3, max = 5)):
                 post_paragraph = ' '.join(faker_object.words(nb = faker_object.random_int(min = 50, max = 100))).capitalize() + '.'
                 post_body_paragraphs.append(post_paragraph)
-            post_body = '\n\n'.join(post_body_paragraphs)
+            post_body = '\n\n'.join(post_body_paragraphs) or 'Unknown'
 
             posts_generator_db_cursor.execute('''
                 INSERT INTO posts (

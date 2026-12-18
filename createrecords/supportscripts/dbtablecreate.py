@@ -40,7 +40,7 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 16),
-                user_email TEXT NOT NULL CHECK (user_email LIKE '%@%'),
+                user_email TEXT NOT NULL DEFAULT 'default@default.com' CHECK (user_email LIKE '%@%'),
                 user_password_hash TEXT NOT NULL CHECK (length(user_password_hash) <= 100),
                 user_is_verified INTEGER DEFAULT 0 CHECK (user_is_verified IN (0, 1)),
                 user_account_status TEXT DEFAULT 'active' CHECK (user_account_status IN ('active', 'suspended', 'deleted')),
@@ -59,8 +59,8 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
             CREATE TABLE IF NOT EXISTS profiles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL UNIQUE CHECK (length(user_id) = 16),
-                user_first_name TEXT NOT NULL,
-                user_last_name TEXT,
+                user_first_name TEXT NOT NULL DEFAULT 'Unknown',
+                user_last_name TEXT DEFAULT 'Unknown',
                 user_name TEXT GENERATED ALWAYS AS (
                     lower(user_first_name || coalesce(user_last_name, ''))
                 ) STORED,
@@ -87,10 +87,10 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
                         user_birth_year
                     )
                 ) STORED,
-                user_address TEXT NOT NULL DEFAULT 'N/A',
-                user_city TEXT NOT NULL DEFAULT 'N/A',
-                user_country TEXT NOT NULL DEFAULT 'N/A',
-                user_country_code TEXT NOT NULL DEFAULT 'N/A',
+                user_address TEXT NOT NULL DEFAULT 'Unknown',
+                user_city TEXT NOT NULL DEFAULT 'Unknown',
+                user_country TEXT NOT NULL DEFAULT 'Unknown',
+                user_country_code TEXT NOT NULL DEFAULT 'Unknown',
                 user_bio TEXT NOT NULL DEFAULT 'Unknown',
                 row_created_at TEXT NOT NULL,
                 CONSTRAINT fk_profiles_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -128,8 +128,8 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 post_id TEXT NOT NULL UNIQUE CHECK (length(post_id) = 16),
                 user_id TEXT NOT NULL CHECK (length(user_id) = 16),
-                post_title TEXT NOT NULL,
-                post_body TEXT NOT NULL,
+                post_title TEXT NOT NULL DEFAULT 'Unknown',
+                post_body TEXT NOT NULL DEFAULT 'Unknown',
                 post_visibility TEXT DEFAULT 'public' CHECK (post_visibility IN ('public', 'followers', 'private')),
                 row_created_at TEXT NOT NULL,
                 UNIQUE (post_id, user_id),

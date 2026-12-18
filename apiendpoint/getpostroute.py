@@ -35,9 +35,9 @@ def get_post_route_function(database_file_path: str, records_limit: int) -> dict
     try:
         get_post_route_function_response_data = [
             {
-                'author' : f'{str(post_detail_row[0]).title()} {str(post_detail_row[1]).title()}',
-                'post_title' : str(post_detail_row[2]),
-                'post_body' : str(post_detail_row[3])
+                'author' : f"{(post_detail_row[0] or 'Unknown').title()} {(post_detail_row[1] or 'Unknown').title()}",
+                'post_title' : str(post_detail_row[2] or 'Unknown'),
+                'post_body' : str(post_detail_row[3] or 'Unknown')
             }
             for post_detail_row in post_detail_rows
         ]

@@ -18,13 +18,8 @@ def get_users_route_function(dummy_database_file_path: str, records_limit: int, 
     try:
         available_fields = {
             'user_first_name',
-            'user_last_name',
-            'user_email',
-            'user_name',
-            'user_birth_date',
-            'user_address',
+            'user_country_code',
             'user_city',
-            'user_country',
             'user_bio'
         }
         if requested_fields is None:
@@ -44,15 +39,8 @@ def get_users_route_function(dummy_database_file_path: str, records_limit: int, 
         user_detail_rows = get_users_route_function_db_cursor.execute('''
             SELECT
                 p.user_first_name,
-                p.user_last_name,
-                u.user_email,
-                p.user_name,
-                p.user_birth_day,
-                p.user_birth_month,
-                p.user_birth_year,
-                p.user_address,
+                p.user_country_code,
                 p.user_city,
-                p.user_country,
                 p.user_bio
             FROM users AS u
             JOIN profiles AS p ON p.user_id = u.user_id
@@ -66,15 +54,10 @@ def get_users_route_function(dummy_database_file_path: str, records_limit: int, 
     try:
         full_user_detail_rows = [
             {
-                'user_first_name' : str(user_detail_row[0]),
-                'user_last_name' : str(user_detail_row[1]),
-                'user_email' : str(user_detail_row[2]),
-                'user_name' : str(user_detail_row[3]),
-                'user_birth_date' : datetime(int(user_detail_row[6]), int(user_detail_row[5]), int(user_detail_row[4])).strftime('%d-%b-%Y'),
-                'user_address' : str(user_detail_row[7]),
-                'user_city' : str(user_detail_row[8]),
-                'user_country' : str(user_detail_row[9]),
-                'user_bio' : str(user_detail_row[10])
+                'user_first_name' : str(user_detail_row[0] or 'Unknown'),
+                'user_country_code' : str(user_detail_row[1] or 'Unknown'),
+                'user_city' : str(user_detail_row[2] or 'Unknown'),
+                'user_bio' : str(user_detail_row[3] or 'Unknown')
             }
             for user_detail_row in user_detail_rows
         ]

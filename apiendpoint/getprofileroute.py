@@ -43,27 +43,27 @@ def get_profile_route_function(database_file_path: str, user_id: str) -> dict:
     try:
         if user_detail_row is None:
             get_profile_route_function_response_data = {
-                'user_email' : None,
-                'user_first_name' : None,
-                'user_last_name' : None,
-                'user_name' : None,
-                'user_birth_date' : None,
-                'user_address' : None,
-                'user_city' : None,
-                'user_country' : None,
-                'user_bio' : None
+                'user_email' : 'default@default.com',
+                'user_first_name' : 'Unknown',
+                'user_last_name' : 'Unknown',
+                'user_name' : 'Unknown',
+                'user_birth_date' : 'Unknown',
+                'user_address' : 'Unknown',
+                'user_city' : 'Unknown',
+                'user_country' : 'Unknown',
+                'user_bio' : 'Unknown'
             }
         else:
             get_profile_route_function_response_data = {
-                'user_email' : str(user_detail_row[0]),
-                'user_first_name' : str(user_detail_row[1]),
-                'user_last_name' : str(user_detail_row[2]),
-                'user_name' : str(user_detail_row[3]),
+                'user_email' : str(user_detail_row[0] or 'default@default.com'),
+                'user_first_name' : str(user_detail_row[1] or 'Unknown'),
+                'user_last_name' : str(user_detail_row[2] or 'Unknown'),
+                'user_name' : str(user_detail_row[3] or 'Unknown'),
                 'user_birth_date' : datetime(int(user_detail_row[6]), int(user_detail_row[5]), int(user_detail_row[4])).strftime('%d-%b-%Y'),
-                'user_address' : str(user_detail_row[7]),
-                'user_city' : str(user_detail_row[8]),
-                'user_country' : str(user_detail_row[9]),
-                'user_bio' : str(user_detail_row[10])
+                'user_address' : str(user_detail_row[7] or 'Unknown'),
+                'user_city' : str(user_detail_row[8] or 'Unknown'),
+                'user_country' : str(user_detail_row[9] or 'Unknown'),
+                'user_bio' : str(user_detail_row[10] or 'Unknown')
             }
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Get-Profile-Route-Function', 'step' : '4', 'message' : str(error)}
