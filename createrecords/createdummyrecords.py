@@ -21,8 +21,8 @@ def create_dummy_records(dummy_database_file_path: str, env_file_path: str, log_
 
     # Creating Database File Path Object And ".env" And Log File Path Object:S3
     try:
-        dummy_database_file_path_object = Path(dummy_database_file_path)
         env_file_path_object = Path(env_file_path)
+        dummy_database_file_path_object = Path(dummy_database_file_path)
         log_database_file_path_object = Path(log_database_file_path)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '3', 'message' : str(error)}
@@ -30,19 +30,22 @@ def create_dummy_records(dummy_database_file_path: str, env_file_path: str, log_
     # Loading Environment Variables From ".env" File:S4
     try:
         load_dotenv(dotenv_path = env_file_path_object)
-        USERS_COUNT = int(os.getenv('USERS_COUNT', '5000'))
-        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '4000'))
+        USERS_COUNT = int(os.getenv('USERS_COUNT', '100'))
+        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '50'))
         POSTS_COUNT = int(os.getenv('POSTS_COUNT', '2000'))
         COMMENTS_COUNT = int(os.getenv('COMMENTS_COUNT', '10000'))
         LIKES_COUNT = int(os.getenv('LIKES_COUNT', '100000'))
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '4', 'message' : str(error)}
 
-    # Removing Existing Database File If Present:S5
+    # Removing Existing Database Files If Present:S5
     try:
         if dummy_database_file_path_object.exists():
             dummy_database_file_path_object.unlink()
-            print(f'SUCCESS - Existing Database File Removed: {dummy_database_file_path_object.name}')
+            print(f'SUCCESS - Existing Database File Removed: "{dummy_database_file_path_object.name}"')
+        if log_database_file_path_object.exists():
+            log_database_file_path_object.unlink()
+            print(f'SUCCESS - Existing Log Database File Removed: "{log_database_file_path_object.name}"')
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Create-Dummy-Records', 'step' : '5', 'message' : str(error)}
 
