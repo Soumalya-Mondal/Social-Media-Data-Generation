@@ -2,7 +2,7 @@
 
 **A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and exploring relational data models.**
 
-The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. A small Flask application generates the dataset at startup and serves a JSON welcome response with host system information, per-table row counts, joined account/profile details with configurable response fields, posts with author names, and a single profile selected by user ID. User and post lists have configurable record limits. Handled requests are logged to a separate SQLite database. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
+The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. Profiles include SQLite-generated usernames and formatted birth dates, plus country names and ISO 3166-1 alpha-3 country codes. A small Flask application generates the dataset at startup and serves a JSON welcome response with host system information, per-table row counts, joined account/profile details with configurable response fields, posts with author names, and a single profile selected by user ID. User and post lists have configurable record limits. Handled requests are logged to a separate SQLite database. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
@@ -60,7 +60,7 @@ The codebase has four main responsibilities:
 | Stage | Function | Behavior |
 | --- | --- | --- |
 | 1. Initialize schemas | `db_table_create()` | Creates `server_log` in the log database, then `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` in the social-media database |
-| 2. Generate accounts and profiles | `users_generator()` | Inserts credentials into `users` and identity, birth-date, address, and bio data into `profiles` |
+| 2. Generate accounts and profiles | `users_generator()` | Inserts credentials into `users` and identity, birth-date components, address, country name/code, and bio data into `profiles`; SQLite derives `user_name` and `user_birth_date` |
 | 3. Generate follows | `followers_generation()` | Samples directed user pairs, excluding self-follows and duplicates within the call |
 | 4. Generate posts | `posts_generator()` | Inserts titles, multi-paragraph bodies, authors in `posts.user_id`, visibility, and timestamps |
 | 5. Generate reactions | `post_likes()` | Inserts `LIKES_COUNT` unique user–post reactions, capped at the number of possible pairs; each is a `Like` or `Dislike` |
@@ -92,7 +92,7 @@ flowchart TD
     E --> E1[Create server_log in ServerLog.db]
     E1 --> F[Create six social-media tables in DummySocialMedia.db]
     F --> G[Generate accounts in users]
-    G --> H[Generate profiles for all account IDs]
+    G --> H[Generate profiles with country codes for all account IDs]
     H --> I[Generate follows]
     I --> J[Generate posts with authors and visibility]
     J --> K[Generate the configured number of unique reactions, capped at all user–post pairs]
@@ -125,7 +125,7 @@ Social-Media-Data-Generation/
 │   ├── createdummyrecords.py        # Callable create_dummy_records() orchestration
 │   └── supportscripts/
 │       ├── dbtablecreate.py         # Six social-media tables and a separate server_log table
-│       ├── usersgenerator.py        # Accounts and matching profiles
+│       ├── usersgenerator.py        # Accounts and matching profiles with country names/codes
 │       ├── followersgeneration.py   # Directed follow relationships
 │       ├── postsgenerator.py        # Posts, authorship, and visibility
 │       ├── postlikes.py             # Count-limited unique Like/Dislike reactions
@@ -191,9 +191,10 @@ SQLite is accessed through Python's standard-library `sqlite3` module; no separa
 | Dependency | Declared requirement | Version in `uv.lock` | Role |
 | --- | --- | --- | --- |
 | `argon2-cffi` | `>=25.1.0` | `25.1.0` | Password hashing in the account generator |
-| `faker` | `>=40.69.0` | `40.70.0` | Fictional names, emails, birth dates, addresses, bios, post text, and comments |
+| `faker` | `>=40.69.0` | `40.83.0` | Fictional names, emails, birth-date components, addresses, country names, bios, post text, and comments |
 | `flask` | `>=3.1.3` | `3.1.3` | Development HTTP server and JSON welcome, table-count, user-list, post-list, and profile-lookup responses |
 | `psutil` | `>=7.2.2` | `7.2.2` | Host CPU count, total RAM, and root-filesystem capacity for `GET /` |
+| `pycountry` | `>=26.2.16` | `26.2.16` | Look up generated country names and obtain ISO 3166-1 alpha-3 country codes |
 | `python-dotenv` | `>=1.2.4` | `1.2.4` | Load configuration from `.env` |
 
 Standard-library modules provide filesystem access, SQLite connections, cryptographically strong random selection, timestamps, and time-zone conversion.
@@ -385,6 +386,9 @@ if result["status"] == "ERROR":
 
 The initializer uses `CREATE TABLE IF NOT EXISTS`. It creates `server_log` in the log database first, then the six social-media tables in the other database, but **does not migrate, validate, or replace existing table definitions**. Use distinct files for these two schemas.
 
+> [!CAUTION]
+> An older `profiles` table will not gain `user_birth_date` or `user_country_code`, nor will its existing defaults change, just by calling `db_table_create()` again. The current user generator inserts `user_country_code`, so it can fail against an older schema after committing account rows. For experiments, choose fresh database paths. To preserve and upgrade existing data, back up both files and perform a separate migration; starting `app.py` recreates the schema by deleting the databases, not by migrating them.
+
 ### Alternative: generate a separate dataset programmatically
 
 Copy the complete command below into a POSIX shell from the repository root. It generates a small dataset in `database/sample_social_media.db` and initializes `log/sample_server_log.db`, leaving `database/DummySocialMedia.db` and `log/ServerLog.db` untouched. It refuses to reuse either sample file because not all generators support safe reruns. On other shells, save the Python code between the `PY` markers to a file in the repository root and execute it with `uv run --locked <filename>.py`.
@@ -463,7 +467,10 @@ Other settings are currently defined in code:
 | Profile lookup parameter | `/api/profile` requires a nonempty `userid`; its value is passed unchanged to the parameterized user-ID query |
 | Profile lookup response | One top-level object with the same 9 fields as `/api/users`; an unmatched ID returns HTTP `200` with all values `null`; `records` and `fields` are ignored |
 | Post author response format | First and last names converted with `str().title()` and joined with a single space |
-| User/profile birth-date response format | `user_birth_date` is reconstructed from the three stored components and formatted with `strftime('%d-%b-%Y')` |
+| Stored profile birth-date format | SQLite derives `profiles.user_birth_date` from the three birth-date components using `printf()` and fixed English month abbreviations, such as `15-Jun-1995` |
+| User/profile birth-date response format | The API helpers still reconstruct `user_birth_date` from the three stored components with `strftime('%d-%b-%Y')`, rather than selecting the generated column; month abbreviations depend on the process locale |
+| Generated profile country code | `pycountry.countries.lookup(generated_country).alpha_3`; if country generation or lookup fails, both `user_country` and `user_country_code` are set to `'N/A'` |
+| Profile location defaults | `user_address`, `user_city`, `user_country`, and `user_country_code` default to `'N/A'` in the schema; `user_bio` still defaults to `'Unknown'` |
 | Generated timestamp time zone | `Asia/Kolkata`; ISO 8601 text with a `+05:30` offset |
 | Generated user/post identifier format | 16 characters from uppercase ASCII letters, lowercase ASCII letters, and digits |
 | Generated profile birth-year range | `1900`–`2024`, inclusive; the upper bound is hard-coded |
@@ -594,7 +601,7 @@ This example shows one fictional record, not the complete response. A successful
 | `user_country` | `profiles.user_country` | String |
 | `user_bio` | `profiles.user_bio` | String |
 
-The response does **not** include the separate `user_birth_day`, `user_birth_month`, or `user_birth_year` fields, internal row IDs, `user_id`, password hashes, verification/account status, or timestamps. The database still stores the three birth-date components; only the API response combines them. `%b` uses the process locale's abbreviated month name, so the English month in the example is not a locale-independent guarantee. The inner join omits accounts without a matching profile. If the tables exist but there are no matching rows, the route returns HTTP `200` with `{"records": []}`; missing tables instead produce an error.
+The response does **not** include `user_country_code`, the separate `user_birth_day`, `user_birth_month`, or `user_birth_year` fields, internal row IDs, `user_id`, password hashes, verification/account status, or timestamps. The database stores both the three birth-date components and the generated `profiles.user_birth_date` column, but this helper selects the components and formats the response date itself. `%b` uses the process locale's abbreviated month name, so the English month in the example is not a locale-independent guarantee and can differ from the stored column's fixed English abbreviation. The inner join omits accounts without a matching profile. If the tables exist but there are no matching rows, the route returns HTTP `200` with `{"records": []}`; missing tables instead produce an error.
 
 #### The `records` query parameter
 
@@ -636,11 +643,11 @@ Illustrative response:
 | `/api/users?fields=%20user_name%20,%20user_email%20` | Trims surrounding whitespace and returns those two fields |
 | `/api/users?fields=user_name,,user_name,user_email,` | Ignores empty items and removes duplicate names |
 | `/api/users?fields=,` or `/api/users?fields=%20` | Produces an empty field list; returns one empty object per matching row, such as `{"records": [{}, {}]}`, rather than no records |
-| `/api/users?fields=user_id` or `/api/users?fields=USER_NAME` | Returns HTTP `500` with an `Invalid field(s)` message because the name is not available |
+| `/api/users?fields=user_id`, `/api/users?fields=user_country_code`, or `/api/users?fields=USER_NAME` | Returns HTTP `500` with an `Invalid field(s)` message because the name is not available |
 
 The route trims each comma-separated item and discards blank items. An omitted or completely empty `fields` value passes `None` to the helper and selects all fields, while a nonempty value containing only commas or whitespace passes an empty list and selects no fields. The helper removes duplicates while retaining the first occurrence of each requested name. Its default field list comes from a set, so default key order is not guaranteed; Flask may sort JSON keys during serialization, and clients should use names rather than rely on key order.
 
-Unknown names are rejected at helper step `"3"` **before any database connection**. Currently, `app.py` maps this helper error to HTTP `500`, not HTTP `400`, including when valid and invalid field names are mixed. There are no aliases, wildcard (`*`) support, arbitrary database-column selection, or additional fields beyond the 9 listed above. Use SQLite directly for identifiers or separate birth-date components.
+Unknown names are rejected at helper step `"3"` **before any database connection**. Currently, `app.py` maps this helper error to HTTP `500`, not HTTP `400`, including when valid and invalid field names are mixed. There are no aliases, wildcard (`*`) support, arbitrary database-column selection, or additional fields beyond the 9 listed above. Use SQLite directly for identifiers, country codes, the stored generated birth date, or separate birth-date components.
 
 Field selection happens **after** the fixed SQL query and full detail construction. Selecting fewer fields reduces the HTTP payload but does not reduce the selected SQL columns or skip birth-date reconstruction.
 
@@ -752,7 +759,7 @@ Replace the illustrative ID above with an actual `users.user_id` from the curren
 }
 ```
 
-These are the same 9 available fields documented for [`/api/users`](#get-apiusers--user-details), always returned together. Non-date values are converted with `str()`; the date is reconstructed from the stored components and formatted with `strftime('%d-%b-%Y')`, whose abbreviated month name depends on the process locale. A matching row with an SQL `NULL` last name returns the string `"None"`, not JSON `null`. The response omits `user_id`, password hashes, account/verification status, timestamps, and separate birth-date components.
+These are the same 9 available fields documented for [`/api/users`](#get-apiusers--user-details), always returned together. Non-date values are converted with `str()`; the date is reconstructed from the stored components and formatted with `strftime('%d-%b-%Y')`, whose abbreviated month name depends on the process locale. The helper does not select the stored generated `profiles.user_birth_date` column. A matching row with an SQL `NULL` last name returns the string `"None"`, not JSON `null`. The response omits `user_country_code`, `user_id`, password hashes, account/verification status, timestamps, and separate birth-date components.
 
 #### The `userid` query parameter
 
@@ -993,9 +1000,11 @@ The email check only verifies the presence of `@`; it is not comprehensive email
 | `user_birth_day` | `INTEGER` | Required; default `1`; range `1`–`31` |
 | `user_birth_month` | `INTEGER` | Required; default `1`; range `1`–`12` |
 | `user_birth_year` | `INTEGER` | Required; default `1900`; minimum `1900` |
-| `user_address` | `TEXT` | Required; default `'Unknown'` |
-| `user_city` | `TEXT` | Required; default `'Unknown'` |
-| `user_country` | `TEXT` | Required; default `'Unknown'` |
+| `user_birth_date` | `TEXT` | Stored generated column; formatted as `DD-Mon-YYYY` from the three components with fixed English month abbreviations |
+| `user_address` | `TEXT` | Required; default `'N/A'` |
+| `user_city` | `TEXT` | Required; default `'N/A'` |
+| `user_country` | `TEXT` | Required; default `'N/A'` |
+| `user_country_code` | `TEXT` | Required; default `'N/A'`; the generator supplies an ISO 3166-1 alpha-3 code when lookup succeeds |
 | `user_bio` | `TEXT` | Required; default `'Unknown'` |
 
 The generated username expression is:
@@ -1004,7 +1013,13 @@ The generated username expression is:
 lower(user_first_name || coalesce(user_last_name, ''))
 ```
 
-There is no inserted separator between the two names, and no uniqueness constraint on the resulting `user_name`. Generated columns cannot be supplied directly in an `INSERT` statement. Birth-date checks validate individual components, not complete calendar dates, and there is no stored `user_age` column.
+There is no inserted separator between the two names, and no uniqueness constraint on the resulting `user_name`.
+
+SQLite computes `user_birth_date` with `printf('%02d-%s-%04d', ...)`, using the day, a `CASE` mapping of months `1`–`12` to `Jan`–`Dec`, and the year. For example, components `15`, `6`, and `1995` produce `15-Jun-1995`. Both `user_name` and `user_birth_date` are **stored generated columns**: omit them from manual `INSERT` and `UPDATE` assignments and supply or update their source columns instead. SQLite recalculates the generated values when their source values change.
+
+Birth-date checks validate individual components, not complete calendar dates. A manual date such as 31 February can be stored and formatted as `31-Feb-1995`, even though the API helpers reject it during Python date reconstruction. There is no stored `user_age` column.
+
+`user_country_code` is an ordinary writable text column, not a generated column or foreign key. The schema does not validate ISO membership, code length, or agreement with `user_country`; the generator performs the lookup in Python. Country codes are stored in the database but are not exposed by the current user/profile HTTP endpoints.
 
 ### `follows` — directed follow relationships
 
@@ -1058,7 +1073,9 @@ The function runs in two phases.
 
 **Accounts:** for each requested user, it generates a unique 16-character ID, checking for collisions in `users`; generates an email using `Faker()` with its default locale; hashes the **user ID itself** with Argon2; randomly selects verification status `0` or `1` and account status `'active'` or `'suspended'`; and supplies a `row_created_at` timestamp. The account insertion loop is then committed. The schema also permits `'deleted'`, but the generator does not select it.
 
-**Profiles:** it fetches **all** IDs from `users`, then generates a first/last name, birth date, street address, city, country, and bio for each. Birth years range from **1900 to 2024**, inclusive, with month lengths and leap years taken into account; there is no adult-age restriction or stored age. Bios use `Faker.text(max_nb_chars=200)` with newlines replaced by spaces. Each profile gets its own timestamp, and SQLite computes `user_name` from the two names. The profile insertion loop is committed separately.
+**Profiles:** it fetches **all** IDs from `users`, then generates a first/last name, birth-date components, street address, city, country name/code, and bio for each. Birth years range from **1900 to 2024**, inclusive, with month lengths and leap years taken into account; there is no adult-age restriction or stored age. Bios use `Faker.text(max_nb_chars=200)` with newlines replaced by spaces. Each profile gets its own timestamp, and SQLite computes `user_name` from the two names and `user_birth_date` from the date components. Neither generated column is supplied in the insert. The profile insertion loop is committed separately.
+
+For each profile, the function calls `Faker.country()` and resolves that name with `pycountry.countries.lookup(...).alpha_3`, storing the name and its three-letter ISO 3166-1 code together. If either country generation or lookup raises an exception, **both values become `'N/A'`**, and profile generation continues without reporting that lookup failure. Successful lookups preserve the original Faker country name rather than replacing it with pycountry's canonical name. Names that pycountry cannot recognize therefore produce placeholders instead of a code. Street addresses and cities are generated independently and are not guaranteed to match the selected country.
 
 The password hasher uses these parameters:
 
@@ -1245,7 +1262,7 @@ PRAGMA integrity_check;
 PRAGMA foreign_key_check;
 ```
 
-`table_xinfo` includes the generated `user_name` column, unlike `table_info`. The foreign-key check inspects stored relationships; it does not enable enforcement on application connections.
+`table_xinfo` includes the generated `user_name` and `user_birth_date` columns, unlike `table_info`; it also shows the ordinary `user_country_code` column and current defaults. The foreign-key check inspects stored relationships; it does not enable enforcement on application connections.
 
 ### Queries for the current schema
 
@@ -1258,13 +1275,17 @@ SELECT
     u.user_id,
     u.user_email,
     p.user_name,
+    p.user_birth_date,
     p.user_city,
     p.user_country,
+    p.user_country_code,
     u.user_account_status
 FROM users AS u
 JOIN profiles AS p ON p.user_id = u.user_id
 ORDER BY u.id;
 ```
+
+This query includes the stored generated birth date and country code, unlike the user/profile HTTP endpoints, which reconstruct dates and omit country codes. `user_country_code` contains a three-letter ISO code when lookup succeeded or `'N/A'` when it failed.
 
 **Posts with authors and reaction counts:**
 
@@ -1361,7 +1382,9 @@ PY
 | `GET /api/users` returns only 10 records | Expected: the route defaults to `records=10`. Request a different positive limit, such as `/api/users?records=25`; the default limits the response, not the generated user count. |
 | `GET /api/users` returns an empty list or fewer records than requested | `records=0` returns no rows. Otherwise, the limit is only an upper bound and the inner join only includes accounts with matching profiles. Check table counts and earlier generation errors; a schema-only database returns `{"records": []}`. |
 | A negative `records` value returns every matching user or post | Expected SQLite behavior on both `/api/users` and `/api/posts`: a negative `LIMIT` is unlimited. Use a positive integer for a bounded response; the application does not enforce a positive range or maximum. |
-| `/api/users` returns `user_birth_date` instead of separate date components, or omits `user_id` | Expected: the default 9-field response formats the stored birth date with `%d-%b-%Y` (for example, `15-Jun-1995`) and omits identifiers. `fields` can only select from those 9 available fields; query SQLite directly for numeric date components, identifiers, or other fields. |
+| `/api/users` returns `user_birth_date` instead of separate date components, or omits `user_id` | Expected: the default 9-field response reconstructs the birth date from the three stored components and formats it with `%d-%b-%Y` (for example, `15-Jun-1995`), while omitting identifiers. `fields` can only select from those 9 available fields; query SQLite directly for numeric date components, identifiers, or other fields. |
+| `user_country_code` is present in SQLite but absent from `/api/users` or `/api/profile` | Expected: neither helper includes it among the 9 response fields. `/api/users?fields=user_country_code` returns HTTP `500` with `Invalid field(s)`; query `profiles.user_country_code` directly. |
+| The stored `user_birth_date` differs from the API date's month abbreviation | SQLite uses fixed English abbreviations, while both API helpers reconstruct dates with locale-dependent Python `strftime('%d-%b-%Y')`. They do not read the generated date column. |
 | `/api/users?fields=...` returns `Invalid field(s)` | Use exact, case-sensitive names from the available-field table. Unsupported names, including `user_id` and `*`, return HTTP `500` in the current implementation, not HTTP `400`. |
 | `/api/users?fields=,` returns empty objects | A nonempty query value containing only separators or whitespace becomes an empty field list. Omit `fields` or use `fields=` to return all fields. |
 | A direct `get_users_route_function()` call reports a missing `records_limit` argument | Pass both `dummy_database_file_path` and an integer `records_limit`. Only the HTTP route supplies the default of `10`; the helper has no default. |
@@ -1402,7 +1425,9 @@ PY
 | Direct generator reruns fail with a unique-constraint error | User generation retries profiles for all existing accounts; follow and reaction generation do not check existing database pairs. These functions are not idempotent. Use a separate fresh database for experiments rather than rerunning against data you need to keep. |
 | A write reports `database is locked` after a failed direct generator call | Error paths do not consistently close SQLite connections or roll back transactions. A failed insert can retain a write lock until the connection is cleaned up. For experiments, use a fresh process and an isolated database; restarting `app.py` is not a recovery mode and can delete the main dataset again. |
 | Previous database records or request logs disappear | `create_dummy_records()` intentionally unlinks both selected database files before initialization, including when called during `app.py` startup. Restore backups if available; preserve both files before future runs. |
-| `cannot INSERT into generated column "user_name"` | Manual or older code is supplying a generated column. Omit `user_name`; the current user generator already does this. |
+| `cannot INSERT into generated column "user_name"` or `"user_birth_date"` | Manual or older code is supplying a generated column. Omit both from inserted values and update their source name/date columns instead; the current user generator already does this. |
+| An existing `profiles` table lacks `user_birth_date` or `user_country_code`, or profile insertion reports a missing `user_country_code` column | `CREATE TABLE IF NOT EXISTS` does not migrate older tables. Use fresh database paths for a new dataset, or back up and migrate existing data separately. The current user generator commits accounts before profile insertion, so a failure can leave unprofiled accounts. |
+| Generated `user_country` and `user_country_code` are both `'N/A'` | Country generation or `pycountry.countries.lookup()` failed. This per-profile exception is caught and replaced with placeholders; it does not by itself make generation return `ERROR`. |
 | `NOT NULL constraint failed: ...row_created_at` or `...row_inserted_at` | The six social-media tables require `row_created_at`; `server_log` requires `row_inserted_at`. Neither timestamp has a default. |
 | Identifier length check fails | Current user/post IDs and relationship IDs must be exactly 16 characters, not eight. |
 | `no such table: users`, `posts`, or another application table during a direct generator call | Initialize the same database path with `db_table_create()` first. A SQLite connection may create an empty database file if the path does not already exist. |
@@ -1410,7 +1435,7 @@ PY
 | A manually inserted reaction fails its status check | Use exactly `Like` or `Dislike`, matching the case-sensitive schema values. |
 | `unable to open database file` | Check both database paths and directory permissions. Run `mkdir -p database log` before application startup; neither the application nor the initializer creates parent directories. A `DB-Table-Create` error at step `"3"` concerns the log database. Read-only inspection additionally requires an existing file. |
 | Configuration parsing reports an invalid integer | All five counts, including `LIKES_COUNT`, are parsed with `int()` before database reset. `create_dummy_records()` returns an `ERROR` at step `"4"` without deleting either database file or running generators; `app.py` logs it and exits with status `1`. Use integer values and retry only after backing up data and logs you need. |
-| `ModuleNotFoundError` for Flask, Faker, dotenv, Argon2, or psutil | Run `uv sync --locked`, then execute through `uv run` from the repository root. |
+| `ModuleNotFoundError` for Flask, Faker, dotenv, Argon2, psutil, or pycountry | Run `uv sync --locked`, then execute through `uv run` from the repository root. A missing `pycountry` import is a `Users-Generator` error at step `"1"`, not a per-profile `'N/A'` fallback. |
 | Python version cannot satisfy the project | Install the selected interpreter with `uv python install 3.15`; the project declares Python `>=3.15`. |
 | Generated-column schema creation fails on an old SQLite build | Inspect `sqlite3.sqlite_version` and use SQLite 3.31.0 or newer. |
 | `ZoneInfoNotFoundError` for `Asia/Kolkata` | Install IANA time-zone data for the system or supply the Python `tzdata` package. It is not an unconditional project dependency; the lockfile includes it through Faker only on Windows. |
@@ -1451,6 +1476,8 @@ PY
 The repository currently contains no automated test suite or configured CI workflow. `app.py` implements startup generation and registers five routes backed by `apiendpoint/gethomeroute.py`, `apiendpoint/getdatabaseroute.py`, `apiendpoint/getusersroute.py`, `apiendpoint/getpostroute.py`, and `apiendpoint/getprofileroute.py`, with request logging through `log/writeserverlog.py`.
 
 For a manual smoke test that preserves both existing application databases, use the [separate-dataset example](#alternative-generate-a-separate-dataset-programmatically), then run the read-only count, integrity, foreign-key, and query checks against its sample path. You can also call `get_database_route_function(dummy_database_file_path=...)` and `get_users_route_function(dummy_database_file_path=..., records_limit=10)` with that sample path to check the API helpers without starting the application. The former returns counts; the latter returns a limited user-detail list with all 9 string-valued fields by default, including a formatted `user_birth_date`. Add `requested_fields=["user_name", "user_email"]` to check a subset, `requested_fields=[]` for empty objects, or `requested_fields=["user_id"]` for a field-validation error at step `"3"`.
+
+Use `PRAGMA table_xinfo(profiles)` and the [account/profile query](#queries-for-the-current-schema) to inspect both stored generated columns, the `'N/A'` location defaults, and generated country codes. Check that valid country lookups have alpha-3 codes and that failed lookups store `'N/A'` in both country fields. `requested_fields=["user_country_code"]` should still produce a field-validation error at step `"3"`; adding database columns does not automatically expand the API field set.
 
 Call `get_post_route_function(database_file_path="database/sample_social_media.db", records_limit=10)` to check posts without starting the application. The sample has 3 posts, so a successful call returns 3 dictionaries containing `author`, `post_title`, and `post_body`. Try `records_limit=0` for an empty list or `records_limit=-1` for all matching posts; this helper has no field-selection argument.
 

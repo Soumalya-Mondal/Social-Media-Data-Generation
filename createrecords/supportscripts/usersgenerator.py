@@ -10,6 +10,7 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
         import secrets
         import string
         from argon2 import PasswordHasher
+        import pycountry
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '1', 'message' : str(error)}
 
@@ -94,6 +95,14 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
             else:
                 profile_birth_day = faker_object.random_int(min = 1, max = 31)
 
+            # Generating Country And Country Code
+            try:
+                generated_country = faker_object.country()
+                generated_country_code = pycountry.countries.lookup(generated_country).alpha_3
+            except Exception:
+                generated_country = 'N/A'
+                generated_country_code = 'N/A'
+
             profiles_insert_db_cursor.execute('''
                 INSERT INTO profiles (
                     user_id,
@@ -105,9 +114,10 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                     user_address,
                     user_city,
                     user_country,
+                    user_country_code,
                     user_bio,
                     row_created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 profile_user_id,
                 faker_object.first_name(),
@@ -117,7 +127,8 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                 profile_birth_year,
                 faker_object.street_address(),
                 faker_object.city(),
-                faker_object.country(),
+                generated_country,
+                generated_country_code,
                 faker_object.text(max_nb_chars = 200).replace('\n', ' '),
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))

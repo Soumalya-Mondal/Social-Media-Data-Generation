@@ -67,9 +67,30 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
                 user_birth_day INTEGER NOT NULL DEFAULT 1 CHECK (user_birth_day BETWEEN 1 AND 31),
                 user_birth_month INTEGER NOT NULL DEFAULT 1 CHECK (user_birth_month BETWEEN 1 AND 12),
                 user_birth_year INTEGER NOT NULL DEFAULT 1900 CHECK (user_birth_year >= 1900),
-                user_address TEXT NOT NULL DEFAULT 'Unknown',
-                user_city TEXT NOT NULL DEFAULT 'Unknown',
-                user_country TEXT NOT NULL DEFAULT 'Unknown',
+                user_birth_date TEXT GENERATED ALWAYS AS (
+                    printf('%02d-%s-%04d',
+                        user_birth_day,
+                        CASE user_birth_month
+                            WHEN 1 THEN 'Jan'
+                            WHEN 2 THEN 'Feb'
+                            WHEN 3 THEN 'Mar'
+                            WHEN 4 THEN 'Apr'
+                            WHEN 5 THEN 'May'
+                            WHEN 6 THEN 'Jun'
+                            WHEN 7 THEN 'Jul'
+                            WHEN 8 THEN 'Aug'
+                            WHEN 9 THEN 'Sep'
+                            WHEN 10 THEN 'Oct'
+                            WHEN 11 THEN 'Nov'
+                            WHEN 12 THEN 'Dec'
+                        END,
+                        user_birth_year
+                    )
+                ) STORED,
+                user_address TEXT NOT NULL DEFAULT 'N/A',
+                user_city TEXT NOT NULL DEFAULT 'N/A',
+                user_country TEXT NOT NULL DEFAULT 'N/A',
+                user_country_code TEXT NOT NULL DEFAULT 'N/A',
                 user_bio TEXT NOT NULL DEFAULT 'Unknown',
                 row_created_at TEXT NOT NULL,
                 CONSTRAINT fk_profiles_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
