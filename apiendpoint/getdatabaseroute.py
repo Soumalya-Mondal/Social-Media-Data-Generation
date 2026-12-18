@@ -20,7 +20,7 @@ def get_database_route_function(dummy_database_file_path: str) -> dict:
         table_counts = {}
         for table in tables:
             count = get_database_route_function_db_connection.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
-            table_counts[table] = count
+            table_counts[table] = int(count)
         get_database_route_function_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Get-Database-Route-Function', 'step' : '3', 'message' : str(error)}

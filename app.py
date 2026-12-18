@@ -18,6 +18,7 @@ if __name__ == '__main__':
         from apiendpoint.gethomeroute import get_home_route_function
         from apiendpoint.getusersroute import get_users_route_function
         from apiendpoint.getpostroute import get_post_route_function
+        from apiendpoint.getprofileroute import get_profile_route_function
         from log.writeserverlog import write_server_log
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
@@ -184,9 +185,41 @@ if __name__ == '__main__':
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Starting Flask Application:S10
+    # Define Profile "/api/profile" Route:S10
+    @flask_app.route('/api/profile', methods = ['GET'])
+    def profile():
+        try:
+            # Fetching "userid" URL Parameter
+            user_id = request.args.get('userid')
+            if not user_id:
+                response = (jsonify({'message' : 'Missing userid Parameter; Provide A Valid User Identifier.'}), 400)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+
+            # Calling "get_profile_route_function" Function
+            get_profile_route_function_response = get_profile_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
+            if get_profile_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify(get_profile_route_function_response['message']), 200)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+            elif get_profile_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{get_profile_route_function_response['file_name']}:{get_profile_route_function_response['step']}] - {get_profile_route_function_response['message']}")
+                response = (jsonify({'message' : get_profile_route_function_response['message']}), 500)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+            else:
+                response = (jsonify({'message' : 'Unknown Status'}), 500)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+        except Exception as error:
+            print(f'ERROR - [App:S10] - {str(error)}')
+            response = (jsonify({'message' : str(error)}), 500)
+            write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+            return response
+
+    # Starting Flask Application:S11
     try:
         flask_app.run(host = '0.0.0.0', port = 5000, debug = True, use_reloader = False)
     except Exception as error:
-        print(f'ERROR - [App:S10] - {str(error)}')
+        print(f'ERROR - [App:S11] - {str(error)}')
         sys.exit(1)
