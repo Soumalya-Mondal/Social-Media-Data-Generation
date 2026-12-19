@@ -17,7 +17,7 @@ def followers_generation(dummy_database_file_path: str, followers_count: int) ->
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '2', 'message' : str(error)}
 
-    # Fetching All user_ids From "users" Table:S3
+    # Fetching All "user_id" From "users" Table:S3
     try:
         fetch_users_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_users_db_cursor = fetch_users_db_connection.cursor()

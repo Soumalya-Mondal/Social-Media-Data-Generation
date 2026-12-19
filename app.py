@@ -120,18 +120,17 @@ if __name__ == '__main__':
     @flask_app.route('/api/posts', methods = ['GET'])
     def posts():
         try:
-            # Fetching "records" URL Parameter
-            try:
-                records_limit = int(request.args.get('records', '10'))
-            except ValueError:
-                response = (jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400)
+            # Fetching "postid" URL Parameter
+            post_id = request.args.get('postid')
+            if not post_id:
+                response = (jsonify({'message' : 'Missing postid Parameter; Provide A Valid Post Identifier.'}), 400)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
 
             # Calling "post_route_function" Function
-            post_route_function_response = post_route_function(database_file_path = str(dummy_database_file_path), records_limit = records_limit)
+            post_route_function_response = post_route_function(database_file_path = str(dummy_database_file_path), post_id = str(post_id))
             if post_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : post_route_function_response['message']}), 200)
+                response = (jsonify(post_route_function_response['message']), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             elif post_route_function_response['status'] == 'ERROR':

@@ -67,7 +67,7 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '4', 'message' : str(error)}
 
-    # Fetching All user_ids From "users" Table:S5
+    # Fetching All "user_id" From "users" Table:S5
     try:
         fetch_users_db_connection = sqlite3.connect(dummy_database_file_path_object)
         fetch_users_db_cursor = fetch_users_db_connection.cursor()
