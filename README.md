@@ -10,7 +10,7 @@ The project generates fictional accounts, profiles, directed follows, posts, com
 > **Project closed — final documentation.** Active development has ended. This README is the final reference for the implementation retained in this repository; no further features, bug fixes, dependency updates, or support are planned. The code remains available as-is for learning and local experimentation under the MIT License. See [Project status and scope](#project-status-and-scope) before reusing it.
 
 > [!IMPORTANT]
-> Generation and serving are separate operations. From the repository root, install dependencies, configure `.env`, create the storage directories, run `uv run --locked createdummyrecords.py`, inspect all generation output and validate the databases, then start `uv run --locked app.py`. The server does not generate records, initialize tables, or reset either database.
+> Generation and serving are separate operations. To create a new dataset, install dependencies, configure `.env`, prepare storage and backups, run `uv run --locked createdummyrecords.py`, inspect all generation output, and validate the databases before starting `uv run --locked app.py`. To keep the database snapshots already tracked in this repository, skip generation, validate the existing files, and start the server. Run commands from the repository root. The server does not generate records, initialize tables, or reset either database, but handled requests append logs.
 
 > [!WARNING]
 > **Every execution of `createdummyrecords.py` attempts to delete and recreate both `database/DummySocialMedia.db` and `log/ServerLog.db`.** Stop database users and back up data and logs you need before generation. The script continues after errors and prints its final success line unconditionally—even invalid configuration does not prevent the reset stage. There is no reset confirmation, help mode, or dry-run mode.
@@ -33,6 +33,7 @@ The project generates fictional accounts, profiles, directed follows, posts, com
 - [Inspecting and validating the databases](#inspecting-and-validating-the-databases)
 - [Troubleshooting](#troubleshooting)
 - [Security, performance, and operational considerations](#security-performance-and-operational-considerations)
+- [API load-testing reference](#api-load-testing-reference)
 - [Manual verification reference](#manual-verification-reference)
 - [License](#license)
 
@@ -40,7 +41,7 @@ The project generates fictional accounts, profiles, directed follows, posts, com
 
 **Status: closed / no longer actively maintained.** Version `0.1.0` is the version declared in `pyproject.toml`; this documentation update does not create a new release or change the code. This notice describes the project's maintenance status, not whether the hosting platform has marked the repository read-only.
 
-The retained scope is synthetic-data generation, SQLite schema initialization, read-only-style JSON queries through Flask, and request logging. It is **not** a deployable social network, a production API, a real-account authentication system, or a maintained service. There is no web interface, write API, migration framework, automated test suite, or configured CI workflow.
+The retained scope is synthetic-data generation, SQLite schema initialization, read-only-style JSON queries through Flask, and request logging. It is **not** a deployable social network, a production API, a real-account authentication system, or a maintained service. There is no web interface, write API, migration framework, automated unit/integration test suite, or configured CI workflow. An optional [k6 load-testing script and historical report](#api-load-testing-reference) are retained, but they do not comprehensively verify API correctness.
 
 The remaining sections document how the final code actually behaves, including destructive resets, incomplete error handling, unrestricted data exposure, and performance limits. Those limitations remain in the code; they are not a roadmap or promises of future work. If you reuse or fork the project, you are responsible for reviewing security, dependencies, compatibility, and data handling. Thank you to everyone who explored or contributed to the project.
 
@@ -148,6 +149,9 @@ Social-Media-Data-Generation/
 │   ├── fulluserprofile.json
 │   ├── userposts.json
 │   └── post.json
+├── ServerAPITesting/
+│   ├── ServerAPITesting.js          # Optional k6 HTTP load test with hard-coded IDs
+│   └── APITestResult.txt            # Historical report, not a current performance guarantee
 ├── createdummyrecords.py           # Destructive reset and generation entry point
 ├── createrecords/
 │   ├── dbtablecreate.py             # Social-media and request-log schemas
@@ -158,10 +162,10 @@ Social-Media-Data-Generation/
 │   ├── commentsgenerator.py         # Randomly assigned comments with unique IDs
 │   └── commentlikesgeneration.py    # Unique Like/Dislike comment reactions
 ├── database/
-│   └── DummySocialMedia.db          # Runtime-generated dataset
+│   └── DummySocialMedia.db          # Tracked dataset snapshot; replaced by generation
 ├── log/
 │   ├── writeserverlog.py            # Request-log insertion helper
-│   └── ServerLog.db                 # Runtime-generated request log
+│   └── ServerLog.db                 # Tracked log snapshot; appended by handled requests
 ├── .env.example                    # Example generation counts
 ├── .gitignore
 ├── .python-version                 # Selects Python 3.15
@@ -171,7 +175,9 @@ Social-Media-Data-Generation/
 └── README.md
 ```
 
-The tree includes generated files. Create `database/` before generation; `log/` contains tracked source code, but its database is generated at runtime. `.env`, `.venv/`, and Python bytecode are ignored by Git. The current `.gitignore` does **not** ignore database files or the `database/` directory: generated datasets, request logs, and database backups can appear in `git status` and be staged. Review them before committing; logs may contain sensitive request metadata.
+Both `database/DummySocialMedia.db` and `log/ServerLog.db` are **already tracked in Git** as generated snapshots. They may be inspected and used without regeneration after validating their schemas and integrity. They are not immutable fixtures: generation attempts to replace both, and handled server requests modify the log snapshot. Create `database/` if absent before generation; `log/` also contains tracked source code and must not be removed.
+
+`.env`, `.venv/`, and Python bytecode are ignored by Git. The current `.gitignore` does **not** ignore database files or the `database/` directory: changes to the tracked snapshots, additional generated datasets, request logs, and database backups can appear in `git status` and be staged. Review them before committing; logs may contain sensitive request metadata. Saved JSON responses and the load-test report are illustrative/historical artifacts, not outputs automatically refreshed by either Python entry point.
 
 The support directories have no `__init__.py` files and are imported as namespace packages when the repository root is on `sys.path`. Both executable scripts append the current working directory to `sys.path`; run the documented commands from the repository root. Custom database paths do not locate the project's source modules for you.
 
@@ -210,6 +216,8 @@ Executing any of the 16 support modules directly only defines its function. `cre
 - Existing parent directories and write permissions for both database files.
 - IANA time-zone data for **`Asia/Kolkata`** during generation and request logging. Install system time-zone data or provide Python's `tzdata` package if necessary. The lockfile includes `tzdata` only as a Windows-specific transitive dependency of Faker, not an unconditional project dependency.
 
+**Optional tooling:** `curl` for the HTTP examples, the SQLite CLI for interactive inspection, and [Grafana k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) for the retained load test. k6 is a separate executable, not a Python dependency or a Node.js script; `uv sync` does not install it.
+
 No separate database server is required. The SQLite command-line tool is optional. Host health reporting depends on the platform and permissions available to `psutil`; the code does not query temperature sensors.
 
 ### Direct dependencies
@@ -227,7 +235,7 @@ Standard-library modules supply filesystem access, SQLite connections, cryptogra
 
 ## Installation and quick start
 
-Run commands from the repository root.
+Run commands from the repository root. The full sequence below creates a **new** dataset. To retain the tracked database snapshots, complete dependency installation, run [read-only validation](#read-only-count-and-integrity-checks), and go directly to [Start the API](#5-start-the-api); `.env` generation counts are not needed for serving existing data. Do not run the generator merely to start or test the API.
 
 ### 1. Install dependencies
 
@@ -281,7 +289,7 @@ Spaces around `=` in `.env.example` are accepted by `python-dotenv`. Existing pr
 
 `FOLLOWERS_COUNT` is a total attempt budget, not a guaranteed row count or followers per user. `POST_LIKES_COUNT` and `COMMENT_LIKES_COUNT` each combine `Like`/`Dislike` reactions, capped at the possible user–post and user–comment pairs respectively on a fresh table. The example requests 1,000 post reactions out of 200,000 possible pairs and 1,000 comment reactions out of 100,000 possible pairs, not complete reaction matrices. Rename an older `.env`'s `LIKES_COUNT` to `POST_LIKES_COUNT` and add `COMMENT_LIKES_COUNT`; the old name is not read. See [Configuration](#configuration) for prerequisites and validation limitations.
 
-The example includes 100 Argon2 hashes, 2,000 multi-paragraph posts, 1,000 comments, and 1,000 reactions each to posts and comments, so it is suitable for a quick first run. Scale the counts upward for larger datasets.
+The example includes 100 Argon2 hashes, 2,000 multi-paragraph posts, 1,000 comments, and 1,000 reactions each to posts and comments. Runtime depends on your machine; use the [smaller trial](#optional-smaller-trial-dataset) or [separate programmatic dataset](#alternative-separate-programmatic-dataset) for a lighter first experiment. Increasing counts also increases generation cost and uncapped API payloads.
 
 ### 3. Prepare storage and backups
 
@@ -1805,6 +1813,8 @@ PY
 | `unable to open database file` | Check parent directories and permissions for both files. Run `mkdir -p database log`; initializer step `"3"` concerns the log database. |
 | Invalid integer configuration | It prints `S4` but still attempts resets. Fix values and preserve needed files before rerunning. |
 | Missing dependency | Run `uv sync --locked` and execute through `uv run`. A missing `pycountry` import is a user-generator stage error, not a per-profile location fallback. |
+| `k6` is unavailable or the JavaScript test fails under Node.js | Install the separate k6 executable and run `k6 run ServerAPITesting/ServerAPITesting.js` against an already-running trusted local server. `uv sync` does not install k6, and its `k6/http` imports are not ordinary Node.js imports. |
+| k6 checks pass with unmatched IDs or HTTP `400`/`500` responses | The status check accepts `200`, `400`, and `500` and does not validate JSON or identifier matches. Replace the hard-coded IDs for the current dataset and inspect response bodies and HTTP-failure metrics separately. |
 | Python/SQLite requirements fail | Install Python 3.15 and check linked SQLite is at least 3.31.0. |
 | `ZoneInfoNotFoundError` for `Asia/Kolkata` | Supply system/Python time-zone data; both generation and logging need it. Missing data can silently prevent logs. |
 
@@ -1837,9 +1847,43 @@ PY
 - **No reproducible seed interface:** `secrets`, Faker content, timestamps, and random salts vary; seeding Faker alone cannot reproduce a full dataset.
 - **No coordinated transaction/resume:** stages commit independently; direct reruns are not uniformly safe, and standalone reruns attempt destructive replacement. No migration, automatic failed-stage retry, or pipeline rollback is implemented.
 
+## API load-testing reference
+
+[ServerAPITesting/ServerAPITesting.js](ServerAPITesting/ServerAPITesting.js) is an optional **Grafana k6** script. Start the API against validated databases first, then run this from the repository root in another terminal:
+
+```bash
+k6 run ServerAPITesting/ServerAPITesting.js
+```
+
+The script does not install dependencies, generate data, initialize schemas, or start Flask. It sends real requests, so handled responses append to `log/ServerLog.db`. Back up logs you need or run against a separate copy of the project and its databases. Do not run destructive generation concurrently with the test.
+
+### Retained test configuration
+
+| Setting | Value in the script |
+| --- | --- |
+| Base URL | Hard-coded `http://127.0.0.1:5000` |
+| Duration / virtual users | `1m` / `1` |
+| Static requests per iteration | `/`, `/health`, `/dashboard`, `/databasedetails` |
+| User requests per iteration | Ten hard-coded user IDs × profile, full-profile, and user-post routes: 30 requests |
+| Post requests per iteration | Ten hard-coded post IDs: 10 requests |
+| Total per iteration | **44 request cases across eight route paths**, sent sequentially, followed by `sleep(1)` |
+| Aggregate latency threshold | `http_req_duration: ['p(95)<500']` — 95th-percentile request duration below 500 ms |
+| Aggregate HTTP-failure threshold | `http_req_failed: ['rate<0.1']` — failure fraction below `0.1`, meaning **10%**, not 0.1% |
+| Per-response checks | Status is `200`, `400`, or `500`; request duration is below 500 ms |
+
+User/post IDs belong to a particular dataset and are not discovered dynamically. Before using the test with regenerated data, replace `userIds` and `postIds` in your own copy using [user-ID](#obtain-a-user-id) and [post-ID](#obtain-a-post-id) queries. The base URL and these arrays are defined in the JavaScript source, not project environment variables.
+
+**This is a load/smoke test, not an API correctness suite.** It does not inspect JSON bodies, field names, counts, nested identities, missing-parameter behavior, or whether IDs matched records. Its status check explicitly accepts HTTP `400`/`500`; unmatched IDs can also return HTTP `200` placeholders or empty lists. k6's `http_req_failed` metric is separate from that status check and, by default, treats HTTP `400`/`500` as failures. No threshold is defined on the `checks` metric, so failed checks alone do not make the run fail; the two configured aggregate thresholds determine threshold failure.
+
+### Historical report and interpretation
+
+[ServerAPITesting/APITestResult.txt](ServerAPITesting/APITestResult.txt) is a saved report, **not a fresh verification result or a performance guarantee**. It records 924 requests over 21 iterations, aggregate p95 latency of 36.76 ms, zero observed HTTP failures, and 18 failed latency checks on `/databasedetails` out of 21 calls. These observations are specific to that run and its dataset/machine. An aggregate latency threshold can pass even while a relatively infrequent, expensive route exceeds 500 ms.
+
+The report's HTTP-failure threshold label has been corrected to **`rate < 10 %`**, matching the script's `rate<0.1`: k6 expresses this threshold as a fraction, not a percentage. The recorded test results are unchanged. Read the JavaScript configuration as authoritative. The report's suggested threshold/pagination changes are historical recommendations, not implemented features or planned work for this closed project. The script does not automatically rewrite the report or saved JSON responses.
+
 ## Manual verification reference
 
-The closed project has no committed automated test suite or configured CI workflow. The following checks are retained for anyone inspecting or reusing the final code; they do not imply ongoing maintenance. For a manual smoke test that preserves application data:
+The closed project has no committed automated unit/integration test suite or configured CI workflow. The retained k6 script covers request load and limited status/latency checks only. The following manual checks cover data and response correctness for anyone inspecting or reusing the final code; they do not imply ongoing maintenance. For a smoke test that preserves application data:
 
 1. Generate the [separate sample dataset](#alternative-separate-programmatic-dataset).
 2. Run read-only count, integrity, foreign-key, and schema inspections with the sample paths.

@@ -18,7 +18,7 @@ Total Endpoints   : 44
 Thresholds
 --------------------------------------------------------------------------------
 http_req_duration  : p(95) < 500 ms   ->  PASS  (p(95) = 36.76 ms)
-http_req_failed    : rate < 0.1 %     ->  PASS  (rate  = 0.00 %)
+http_req_failed    : rate < 10 %      ->  PASS  (rate  = 0.00 %)
 
 Overall Results
 --------------------------------------------------------------------------------
@@ -92,6 +92,8 @@ within the 500 ms latency budget.
 
 Notes
 --------------------------------------------------------------------------------
+- k6 rate thresholds use fractions: rate<0.1 means a failure rate below 10%,
+  not 0.1%. This label correction does not change the recorded test results.
 - Server reached 21 complete iterations and handled 924 requests in 60 seconds.
 - No 400 or 500 errors were observed across any endpoint.
 - Consider increasing the latency threshold specifically for /databasedetails or
