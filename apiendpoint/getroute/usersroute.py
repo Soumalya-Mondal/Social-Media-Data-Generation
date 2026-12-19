@@ -96,6 +96,7 @@ def users_route_function(dummy_database_file_path: str, records_limit: int, requ
             'user_bio' : 'Unknown',
             'row_created_at' : 'Unknown'
         }
+        # Building Users Route Response
         full_user_detail_rows = []
         for user_detail_row in user_detail_rows:
             row_dict = dict(user_detail_row)

@@ -17,6 +17,7 @@ def database_route_function(dummy_database_file_path: str) -> dict:
     try:
         tables = ('users', 'profiles', 'follows', 'posts', 'likes', 'comments')
         database_route_function_db_connection = sqlite3.connect(dummy_database_file_path_object)
+        # Building Database Route Response
         table_counts = {}
         for table in tables:
             count = database_route_function_db_connection.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]

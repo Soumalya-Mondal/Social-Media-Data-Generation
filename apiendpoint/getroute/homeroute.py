@@ -11,6 +11,7 @@ def home_route_function() -> dict:
     try:
         total_ram_bytes = psutil.virtual_memory().total
         total_storage_bytes = psutil.disk_usage('/').total
+        # Building Home Route Response
         system_info = {
             'cpu_count' : psutil.cpu_count(),
             'total_ram' : f'{total_ram_bytes / (1024 ** 3):.2f} GB',
