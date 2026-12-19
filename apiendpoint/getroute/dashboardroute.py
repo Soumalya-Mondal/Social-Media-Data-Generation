@@ -13,59 +13,64 @@ def dashboard_route_function(dummy_database_file_path: str) -> dict:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Dashboard-Route-Function', 'step' : '2', 'message' : str(error)}
 
-    # Connecting To Database And Fetching User Details:S3
+    # Connecting To Database And Fetching Total Users Count:S3
     try:
-        dashboard_route_function_db_connection = sqlite3.connect(dummy_database_file_path_object)
-        dashboard_route_function_db_cursor = dashboard_route_function_db_connection.cursor()
-        user_detail_rows = dashboard_route_function_db_cursor.execute('''
-            SELECT
-                u.user_email,
-                u.user_is_verified,
-                u.user_account_status,
-                p.user_first_name,
-                p.user_last_name,
-                p.user_name,
-                p.user_birth_day,
-                p.user_birth_month,
-                p.user_birth_year,
-                p.user_birth_date,
-                p.user_address,
-                p.user_city,
-                p.user_country,
-                p.user_country_code,
-                p.user_bio
-            FROM users AS u
-            JOIN profiles AS p ON p.user_id = u.user_id
-        ''').fetchall()
-        dashboard_route_function_db_connection.close()
+        total_users_db_connection = sqlite3.connect(dummy_database_file_path_object)
+        total_users_db_cursor = total_users_db_connection.cursor()
+        total_users_count = total_users_db_cursor.execute('''
+            SELECT COUNT(*) AS total_users_count
+            FROM users
+        ''').fetchone()[0]
+        total_users_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Dashboard-Route-Function', 'step' : '3', 'message' : str(error)}
 
-    # Reconstructing Database Result And Building Response Data:S4
+    # Connecting To Database And Fetching Total Posts Count:S4
     try:
-        # Building Dashboard Route Response
-        dashboard_route_function_response_data = [
-            {
-                'user_email' : str(user_detail_row[0] or 'default@default.com'),
-                'user_is_verified' : str(user_detail_row[1] or 'false'),
-                'user_account_status' : str(user_detail_row[2] or 'active'),
-                'user_first_name' : str(user_detail_row[3] or 'Unknown'),
-                'user_last_name' : str(user_detail_row[4] or 'Unknown'),
-                'user_name' : str(user_detail_row[5] or 'Unknown'),
-                'user_birth_day' : int(user_detail_row[6] or 1),
-                'user_birth_month' : int(user_detail_row[7] or 1),
-                'user_birth_year' : int(user_detail_row[8] or 1900),
-                'user_birth_date' : str(user_detail_row[9] or '01-Jan-1900'),
-                'user_address' : str(user_detail_row[10] or 'Unknown'),
-                'user_city' : str(user_detail_row[11] or 'Unknown'),
-                'user_country' : str(user_detail_row[12] or 'Unknown'),
-                'user_country_code' : str(user_detail_row[13] or 'Unknown'),
-                'user_bio' : str(user_detail_row[14] or 'Unknown')
-            }
-            for user_detail_row in user_detail_rows
-        ]
+        total_posts_db_connection = sqlite3.connect(dummy_database_file_path_object)
+        total_posts_db_cursor = total_posts_db_connection.cursor()
+        total_posts_count = total_posts_db_cursor.execute('''
+            SELECT COUNT(*) AS total_posts_count
+            FROM posts
+        ''').fetchone()[0]
+        total_posts_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Dashboard-Route-Function', 'step' : '4', 'message' : str(error)}
 
-    # Returning JSON Response:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Dashboard-Route-Function', 'step' : '5', 'message' : dashboard_route_function_response_data}
+    # Connecting To Database And Fetching Users Count Grouped By Country Code:S5
+    try:
+        users_count_db_connection = sqlite3.connect(dummy_database_file_path_object)
+        users_count_db_cursor = users_count_db_connection.cursor()
+        users_count_rows = users_count_db_cursor.execute('''
+            SELECT
+                user_country_code,
+                user_country,
+                COUNT(*) AS users_count
+            FROM profiles
+            GROUP BY user_country_code
+            ORDER BY user_country_code ASC
+        ''').fetchall()
+        users_count_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Dashboard-Route-Function', 'step' : '5', 'message' : str(error)}
+
+    # Reconstructing Database Result And Building Response Data:S6
+    try:
+        # Building Dashboard Route Response
+        dashboard_route_function_response_data = {
+            'users_count' : int(total_users_count or 0),
+            'posts_count' : int(total_posts_count or 0),
+            'country_users' : [
+                {
+                    'country_code' : str(users_count_row[0] or 'Unknown'),
+                    'country' : str(users_count_row[1] or 'Unknown'),
+                    'users_count' : int(users_count_row[2] or 0)
+                }
+                for users_count_row in users_count_rows
+            ]
+        }
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Dashboard-Route-Function', 'step' : '6', 'message' : str(error)}
+
+    # Returning JSON Response:S7
+    return {'status' : 'SUCCESS', 'file_name' : 'Dashboard-Route-Function', 'step' : '7', 'message' : dashboard_route_function_response_data}

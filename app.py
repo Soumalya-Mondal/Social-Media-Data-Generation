@@ -91,8 +91,8 @@ if __name__ == '__main__':
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Dashboard "/api/dashboard" Route:S7
-    @flask_app.route('/api/dashboard', methods = ['GET'])
+    # Define Dashboard "/dashboard" Route:S7
+    @flask_app.route('/dashboard', methods = ['GET'])
     def dashboard():
         try:
             # Calling "dashboard_route_function" Function
