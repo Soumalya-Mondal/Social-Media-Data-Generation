@@ -63,7 +63,7 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
             ))
         users_generator_db_connection.commit()
         users_generator_db_connection.close()
-        print(f'SUCCESS - {user_count} User(s) Records Generated And Inserted Successfully')
+        print(f'SUCCESS - {user_count} User(s) Generated And Inserted Successfully')
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '4', 'message' : str(error)}
 
@@ -162,4 +162,4 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '7', 'message' : str(error)}
 
     # Return Success:S8
-    return {'status' : 'SUCCESS', 'file_name' : 'Users-Generator', 'step' : '8', 'message' : f'{user_count} Profile(s) Records Generated And Inserted Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'Users-Generator', 'step' : '8', 'message' : f'{user_count} Profile(s) Generated And Inserted Successfully'}
