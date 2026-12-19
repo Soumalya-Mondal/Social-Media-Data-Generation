@@ -13,13 +13,14 @@ if __name__ == '__main__':
     # Appending System Path & Importing User-Defined Function:S2
     try:
         sys.path.append(str(Path.cwd()))
-        from apiendpoint.getroute.homeroute import home_route_function
-        from apiendpoint.getroute.healthroute import health_route_function
-        from apiendpoint.getroute.dashboardroute import dashboard_route_function
-        from apiendpoint.getroute.profileroute import profile_route_function
-        from apiendpoint.getroute.fullprofileroute import full_profile_route_function
-        from apiendpoint.getroute.userpostsroute import user_posts_route_function
-        from apiendpoint.getroute.postroute import post_route_function
+        from apiendpoint.homeroute import home_route_function
+        from apiendpoint.healthroute import health_route_function
+        from apiendpoint.dashboardroute import dashboard_route_function
+        from apiendpoint.profileroute import profile_route_function
+        from apiendpoint.fulluserprofileroute import full_user_profile_route_function
+        from apiendpoint.fulldatabasedetailsroute import full_database_details_route_function
+        from apiendpoint.userpostsroute import user_posts_route_function
+        from apiendpoint.postroute import post_route_function
         from log.writeserverlog import write_server_log
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
@@ -118,7 +119,32 @@ if __name__ == '__main__':
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Profile "/api/profile" Route:S8
+    # Define Full Database Details "/api/fulldatabasedetails" Route:S8
+    @flask_app.route('/api/fulldatabasedetails', methods = ['GET'])
+    def full_database_details():
+        try:
+            # Calling "full_database_details_route_function" Function
+            full_database_details_route_function_response = full_database_details_route_function(database_file_path = str(dummy_database_file_path))
+            if full_database_details_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'records' : full_database_details_route_function_response['message']['records']}), 200)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+            elif full_database_details_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{full_database_details_route_function_response['file_name']}:{full_database_details_route_function_response['step']}] - {full_database_details_route_function_response['message']}")
+                response = (jsonify({'message' : full_database_details_route_function_response['message']}), 500)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+            else:
+                response = (jsonify({'message' : 'Unknown Status'}), 500)
+                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+                return response
+        except Exception as error:
+            print(f'ERROR - [App:S8] - {str(error)}')
+            response = (jsonify({'message' : str(error)}), 500)
+            write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
+            return response
+
+    # Define Profile "/api/profile" Route:S9
     @flask_app.route('/api/profile', methods = ['GET'])
     def profile():
         try:
@@ -145,14 +171,14 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
         except Exception as error:
-            print(f'ERROR - [App:S8] - {str(error)}')
+            print(f'ERROR - [App:S9] - {str(error)}')
             response = (jsonify({'message' : str(error)}), 500)
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Full Profile "/api/fullprofile" Route:S9
-    @flask_app.route('/api/fullprofile', methods = ['GET'])
-    def full_profile():
+    # Define Full User Profile "/api/fulluserprofile" Route:S10
+    @flask_app.route('/api/fulluserprofile', methods = ['GET'])
+    def full_user_profile():
         try:
             # Fetching "userid" URL Parameter
             user_id = request.args.get('userid')
@@ -161,15 +187,15 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
 
-            # Calling "full_profile_route_function" Function
-            full_profile_route_function_response = full_profile_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
-            if full_profile_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'user_details' : full_profile_route_function_response['message']}), 200)
+            # Calling "full_user_profile_route_function" Function
+            full_user_profile_route_function_response = full_user_profile_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
+            if full_user_profile_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'user_details' : full_user_profile_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif full_profile_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{full_profile_route_function_response['file_name']}:{full_profile_route_function_response['step']}] - {full_profile_route_function_response['message']}")
-                response = (jsonify({'message' : full_profile_route_function_response['message']}), 500)
+            elif full_user_profile_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{full_user_profile_route_function_response['file_name']}:{full_user_profile_route_function_response['step']}] - {full_user_profile_route_function_response['message']}")
+                response = (jsonify({'message' : full_user_profile_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
@@ -177,12 +203,12 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
         except Exception as error:
-            print(f'ERROR - [App:S9] - {str(error)}')
+            print(f'ERROR - [App:S10] - {str(error)}')
             response = (jsonify({'message' : str(error)}), 500)
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define User Posts "/api/userposts" Route:S10
+    # Define User Posts "/api/userposts" Route:S11
     @flask_app.route('/api/userposts', methods = ['GET'])
     def user_posts():
         try:
@@ -209,12 +235,12 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
         except Exception as error:
-            print(f'ERROR - [App:S10] - {str(error)}')
+            print(f'ERROR - [App:S11] - {str(error)}')
             response = (jsonify({'message' : str(error)}), 500)
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Post "/api/post" Route:S11
+    # Define Post "/api/post" Route:S12
     @flask_app.route('/api/post', methods = ['GET'])
     def post():
         try:
@@ -241,14 +267,14 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
         except Exception as error:
-            print(f'ERROR - [App:S11] - {str(error)}')
+            print(f'ERROR - [App:S12] - {str(error)}')
             response = (jsonify({'message' : str(error)}), 500)
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Starting Flask Application:S12
+    # Starting Flask Application:S13
     try:
         flask_app.run(host = '0.0.0.0', port = 5000, debug = True, use_reloader = False)
     except Exception as error:
-        print(f'ERROR - [App:S12] - {str(error)}')
+        print(f'ERROR - [App:S13] - {str(error)}')
         sys.exit(1)

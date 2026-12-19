@@ -1,5 +1,5 @@
-# Define "full_profile_route_function" Function
-def full_profile_route_function(database_file_path: str, user_id: str) -> dict:
+# Define "full_user_profile_route_function" Function
+def full_user_profile_route_function(database_file_path: str, user_id: str) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
