@@ -14,8 +14,8 @@ if __name__ == '__main__':
     try:
         sys.path.append(str(Path.cwd()))
         from apiendpoint.getroute.homeroute import home_route_function
-        from apiendpoint.getroute.databaseroute import database_route_function
-        from apiendpoint.getroute.usersroute import users_route_function
+        from apiendpoint.getroute.healthroute import health_route_function
+        from apiendpoint.getroute.dashboardroute import dashboard_route_function
         from apiendpoint.getroute.postroute import post_route_function
         from apiendpoint.getroute.profileroute import profile_route_function
         from log.writeserverlog import write_server_log
@@ -48,7 +48,7 @@ if __name__ == '__main__':
             # Calling "home_route_function" Function
             home_route_function_response = home_route_function()
             if home_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'message' : home_route_function_response['message'], 'system_info' : home_route_function_response['system_info']}), 200)
+                response = (jsonify({'message' : home_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             elif home_route_function_response['status'] == 'ERROR':
@@ -66,19 +66,19 @@ if __name__ == '__main__':
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Database "/database" Route:S6
-    @flask_app.route('/database', methods = ['GET'])
-    def database():
+    # Define Health "/health" Route:S6
+    @flask_app.route('/health', methods = ['GET'])
+    def health():
         try:
-            # Calling "database_route_function" Function
-            database_route_function_response = database_route_function(dummy_database_file_path = str(dummy_database_file_path))
-            if database_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : database_route_function_response['message']}), 200)
+            # Calling "health_route_function" Function
+            health_route_function_response = health_route_function()
+            if health_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'system_info' : health_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif database_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{database_route_function_response['file_name']}:{database_route_function_response['step']}] - {database_route_function_response['message']}")
-                response = (jsonify({'message' : database_route_function_response['message']}), 500)
+            elif health_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{health_route_function_response['file_name']}:{health_route_function_response['step']}] - {health_route_function_response['message']}")
+                response = (jsonify({'message' : health_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
@@ -91,27 +91,19 @@ if __name__ == '__main__':
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Users "/api/users" Route:S7
-    @flask_app.route('/api/users', methods = ['GET'])
-    def users():
+    # Define Dashboard "/api/dashboard" Route:S7
+    @flask_app.route('/api/dashboard', methods = ['GET'])
+    def dashboard():
         try:
-            # Fetching "records" URL Parameter
-            try:
-                records_limit = int(request.args.get('records', '10'))
-            except ValueError:
-                response = (jsonify({'message' : 'Invalid "records" Parameter; It Must Be An Integer.'}), 400)
+            # Calling "dashboard_route_function" Function
+            dashboard_route_function_response = dashboard_route_function(dummy_database_file_path = str(dummy_database_file_path))
+            if dashboard_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'records' : dashboard_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-
-            # Calling "users_route_function" Function
-            users_route_function_response = users_route_function(dummy_database_file_path = str(dummy_database_file_path), records_limit = records_limit)
-            if users_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : users_route_function_response['message']}), 200)
-                write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
-                return response
-            elif users_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{users_route_function_response['file_name']}:{users_route_function_response['step']}] - {users_route_function_response['message']}")
-                response = (jsonify({'message' : users_route_function_response['message']}), 500)
+            elif dashboard_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{dashboard_route_function_response['file_name']}:{dashboard_route_function_response['step']}] - {dashboard_route_function_response['message']}")
+                response = (jsonify({'message' : dashboard_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
