@@ -18,7 +18,7 @@ if __name__ == '__main__':
         from apiendpoint.dashboardroute import dashboard_route_function
         from apiendpoint.profileroute import profile_route_function
         from apiendpoint.fulluserprofileroute import full_user_profile_route_function
-        from apiendpoint.fulldatabasedetailsroute import full_database_details_route_function
+        from apiendpoint.databasedetailsroute import database_details_route_function
         from apiendpoint.userpostsroute import user_posts_route_function
         from apiendpoint.postroute import post_route_function
         from log.writeserverlog import write_server_log
@@ -119,19 +119,19 @@ if __name__ == '__main__':
             write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
             return response
 
-    # Define Full Database Details "/api/fulldatabasedetails" Route:S8
-    @flask_app.route('/api/fulldatabasedetails', methods = ['GET'])
-    def full_database_details():
+    # Define Database Details "/databasedetails" Route:S8
+    @flask_app.route('/databasedetails', methods = ['GET'])
+    def database_details():
         try:
-            # Calling "full_database_details_route_function" Function
-            full_database_details_route_function_response = full_database_details_route_function(database_file_path = str(dummy_database_file_path))
-            if full_database_details_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : full_database_details_route_function_response['message']['records']}), 200)
+            # Calling "database_details_route_function" Function
+            database_details_route_function_response = database_details_route_function(database_file_path = str(dummy_database_file_path))
+            if database_details_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'records' : database_details_route_function_response['message']['records']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif full_database_details_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{full_database_details_route_function_response['file_name']}:{full_database_details_route_function_response['step']}] - {full_database_details_route_function_response['message']}")
-                response = (jsonify({'message' : full_database_details_route_function_response['message']}), 500)
+            elif database_details_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{database_details_route_function_response['file_name']}:{database_details_route_function_response['step']}] - {database_details_route_function_response['message']}")
+                response = (jsonify({'message' : database_details_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:

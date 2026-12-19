@@ -1,29 +1,29 @@
-# Define "full_database_details_route_function" Function
-def full_database_details_route_function(database_file_path: str) -> dict:
+# Define "database_details_route_function" Function
+def database_details_route_function(database_file_path: str) -> dict:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
         import sqlite3
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '1', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '1', 'message' : str(error)}
 
     # Creating Database File Path Object:S2
     try:
         database_file_path_object = Path(database_file_path)
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '2', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '2', 'message' : str(error)}
 
     # Connecting To Database And Fetching All User Identifiers:S3
     try:
-        full_database_details_db_connection = sqlite3.connect(database_file_path_object)
-        full_database_details_db_cursor = full_database_details_db_connection.cursor()
-        user_id_rows = full_database_details_db_cursor.execute('SELECT user_id FROM users').fetchall()
-        full_database_details_db_connection.close()
+        database_details_db_connection = sqlite3.connect(database_file_path_object)
+        database_details_db_cursor = database_details_db_connection.cursor()
+        user_id_rows = database_details_db_cursor.execute('SELECT user_id FROM users').fetchall()
+        database_details_db_connection.close()
         user_id_list = [user_id_row[0] for user_id_row in user_id_rows if user_id_row[0] is not None]
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '3', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '3', 'message' : str(error)}
 
-    # Building Full Database Details Response For Each User
+    # Building Database Details Response For Each User
     user_details_list = []
     for user_id in user_id_list:
         user_id = str(user_id)
@@ -55,7 +55,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
             ''', (user_id,)).fetchall()
             full_profile_db_connection.close()
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '4', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '4', 'message' : str(error)}
 
         # Fetching Follow User Names And Count:S5
         following_user_name_rows = []
@@ -83,7 +83,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
                 if follow_row[1] == user_id:
                     followed_user_name_rows.append((follow_row[0], follow_row[2], follow_row[3]))
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '5', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '5', 'message' : str(error)}
 
         # Fetching User Post Details And Count:S6
         user_post_detail_rows = []
@@ -107,7 +107,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
             ''', (user_id,)).fetchall()
             posts_db_connection.close()
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '6', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '6', 'message' : str(error)}
 
         # Fetching Post Reaction User Names:S7
         post_reaction_user_name_rows = []
@@ -128,7 +128,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
             ''', (user_id,)).fetchall()
             post_reaction_names_db_connection.close()
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '7', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '7', 'message' : str(error)}
 
         # Fetching Post Comment Details:S8
         post_comment_rows = []
@@ -149,7 +149,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
             ''', (user_id,)).fetchall()
             post_comments_db_connection.close()
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '8', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '8', 'message' : str(error)}
 
         # Fetching Post Comment Reaction Counts:S9
         comment_reaction_counts = {}
@@ -179,7 +179,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
             else:
                 comment_reaction_counts_db_connection.close()
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '9', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '9', 'message' : str(error)}
 
         # Fetching Post Comment Reaction User Names:S10
         post_comment_reaction_user_name_rows = []
@@ -201,7 +201,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
                 ''', tuple(comment_id_list)).fetchall()
             comment_reaction_names_db_connection.close()
         except Exception as error:
-            return {'status' : 'ERROR', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '10', 'message' : str(error)}
+            return {'status' : 'ERROR', 'file_name' : 'Database-Details-Route-Function', 'step' : '10', 'message' : str(error)}
 
         # Building Full Profile Response Data:S11
         if full_profile_rows:
@@ -335,7 +335,7 @@ def full_database_details_route_function(database_file_path: str) -> dict:
                 }
             }
         user_details_list.append(full_profile_response_data)
-    full_database_details_route_function_response_data = {'records' : {'user_details' : user_details_list}}
+    database_details_route_function_response_data = {'records' : {'user_details' : user_details_list}}
 
     # Returning JSON Response:S12
-    return {'status' : 'SUCCESS', 'file_name' : 'Full-Database-Details-Route-Function', 'step' : '12', 'message' : full_database_details_route_function_response_data}
+    return {'status' : 'SUCCESS', 'file_name' : 'Database-Details-Route-Function', 'step' : '12', 'message' : database_details_route_function_response_data}
