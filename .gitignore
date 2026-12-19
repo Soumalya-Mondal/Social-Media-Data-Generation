@@ -11,6 +11,3 @@ wheels/
 
 # Environment variables
 .env
-
-# Database File
-*.db

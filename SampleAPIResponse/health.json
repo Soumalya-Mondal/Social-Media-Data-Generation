@@ -2,12 +2,12 @@
   "system_info": {
     "architecture": "x86_64",
     "cpu_count": 8,
-    "free_memory_in_bytes": 3164807168,
-    "free_storage_in_bytes": 446365741056,
+    "free_memory_in_bytes": 2927063040,
+    "free_storage_in_bytes": 446356353024,
     "os": "Linux-7.3.8-4-omarchy-x86_64-with-glibc2.44",
     "total_memory_in_bytes": 7989657600,
     "total_storage_in_bytes": 509943480320,
-    "used_memory_in_bytes": 4824850432,
-    "used_storage_in_bytes": 63577739264
+    "used_memory_in_bytes": 5062594560,
+    "used_storage_in_bytes": 63587127296
   }
 }

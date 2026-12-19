@@ -1,0 +1,102 @@
+================================================================================
+  Grafana k6 API Load Testing Report
+  Social Media Data Generation API
+================================================================================
+
+Test Configuration
+--------------------------------------------------------------------------------
+Command           : k6 run ServerAPITesting.js
+Execution Mode    : Local
+Base URL          : http://127.0.0.1:5000
+Virtual Users     : 1
+Duration          : 1 minute
+Total Endpoints   : 44
+  - Static routes : 4  (/ , /health, /dashboard, /databasedetails)
+  - User routes   : 30 (10 user IDs x 3 routes)
+  - Post routes   : 10 (10 post IDs x 1 route)
+
+Thresholds
+--------------------------------------------------------------------------------
+http_req_duration  : p(95) < 500 ms   ->  PASS  (p(95) = 36.76 ms)
+http_req_failed    : rate < 0.1 %     ->  PASS  (rate  = 0.00 %)
+
+Overall Results
+--------------------------------------------------------------------------------
+Total HTTP Requests       : 924
+Requests Per Second       : 15.37 req/s
+Iterations Completed      : 21
+Check Success Rate        : 99.02 %  (1,830 / 1,848)
+Check Failure Rate        : 0.97 %   (18 / 1,848)
+HTTP Errors               : 0.00 %   (0 / 924)
+
+Response Time Statistics
+--------------------------------------------------------------------------------
+Metric            Value
+----------------  ----------
+Average           : 41.64 ms
+Minimum           : 21.11 ms
+Median            : 28.61 ms
+Maximum           : 737.16 ms
+90th Percentile   : 35.07 ms
+95th Percentile   : 36.76 ms
+
+Network Usage
+--------------------------------------------------------------------------------
+Data Received     : 158 MB  (2.6 MB/s)
+Data Sent         : 96 kB   (1.6 kB/s)
+
+Per-Endpoint Check Summary
+--------------------------------------------------------------------------------
+Home
+  Status Check    : PASS
+  Latency Check   : PASS
+
+Health
+  Status Check    : PASS
+  Latency Check   : PASS
+
+Dashboard
+  Status Check    : PASS
+  Latency Check   : PASS
+
+DatabaseDetails
+  Status Check    : PASS
+  Latency Check   : FAIL  (18 / 21 requests exceeded 500 ms)
+  Observations    : DatabaseDetails returns full per-account nested data for all
+                    100 users and is intentionally heavy. Spikes above 500 ms are
+                    expected for this unbounded, in-memory aggregation endpoint.
+
+Profile
+  Status Check    : PASS  (all 10 user IDs)
+  Latency Check   : PASS  (all 10 user IDs)
+
+FullUserProfile
+  Status Check    : PASS  (all 10 user IDs)
+  Latency Check   : PASS  (all 10 user IDs)
+
+UserPosts
+  Status Check    : PASS  (all 10 user IDs)
+  Latency Check   : PASS  (all 10 user IDs)
+
+Post
+  Status Check    : PASS  (all 10 post IDs)
+  Latency Check   : PASS  (all 10 post IDs)
+
+Conclusion
+--------------------------------------------------------------------------------
+All service-level thresholds were met and no HTTP request failed. The single
+latency failure was isolated to /databasedetails, which is a database-wide,
+unpaginated, in-memory aggregation endpoint. All parameterized routes
+(/api/profile, /api/fulluserprofile, /api/userposts, /api/post) remained well
+within the 500 ms latency budget.
+
+Notes
+--------------------------------------------------------------------------------
+- Server reached 21 complete iterations and handled 924 requests in 60 seconds.
+- No 400 or 500 errors were observed across any endpoint.
+- Consider increasing the latency threshold specifically for /databasedetails or
+  adding pagination if this endpoint is tested with larger datasets.
+
+================================================================================
+  Report generated from k6 terminal output
+================================================================================
