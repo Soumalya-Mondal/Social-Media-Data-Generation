@@ -12,11 +12,11 @@ if __name__ == '__main__':
     # Appending System Path & Importing User-Defined Function:S2
     try:
         sys.path.append(str(Path.cwd()))
-        from apiendpoint.getdatabaseroute import get_database_route_function
-        from apiendpoint.gethomeroute import get_home_route_function
-        from apiendpoint.getusersroute import get_users_route_function
-        from apiendpoint.getpostroute import get_post_route_function
-        from apiendpoint.getprofileroute import get_profile_route_function
+        from apiendpoint.getroute.homeroute import home_route_function
+        from apiendpoint.getroute.databaseroute import database_route_function
+        from apiendpoint.getroute.usersroute import users_route_function
+        from apiendpoint.getroute.postroute import post_route_function
+        from apiendpoint.getroute.profileroute import profile_route_function
         from log.writeserverlog import write_server_log
     except Exception as error:
         print(f'ERROR - [App:S2] - {str(error)}')
@@ -44,15 +44,15 @@ if __name__ == '__main__':
     @flask_app.route('/', methods = ['GET'])
     def home():
         try:
-            # Calling "get_home_route_function" Function
-            get_home_route_function_response = get_home_route_function()
-            if get_home_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'message' : get_home_route_function_response['message'], 'system_info' : get_home_route_function_response['system_info']}), 200)
+            # Calling "home_route_function" Function
+            home_route_function_response = home_route_function()
+            if home_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'message' : home_route_function_response['message'], 'system_info' : home_route_function_response['system_info']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif get_home_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{get_home_route_function_response['file_name']}:{get_home_route_function_response['step']}] - {get_home_route_function_response['message']}")
-                response = (jsonify({'message' : get_home_route_function_response['message']}), 500)
+            elif home_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{home_route_function_response['file_name']}:{home_route_function_response['step']}] - {home_route_function_response['message']}")
+                response = (jsonify({'message' : home_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
@@ -69,15 +69,15 @@ if __name__ == '__main__':
     @flask_app.route('/database', methods = ['GET'])
     def database():
         try:
-            # Calling "get_database_route_function" Function
-            get_database_route_function_response = get_database_route_function(dummy_database_file_path = str(dummy_database_file_path))
-            if get_database_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : get_database_route_function_response['message']}), 200)
+            # Calling "database_route_function" Function
+            database_route_function_response = database_route_function(dummy_database_file_path = str(dummy_database_file_path))
+            if database_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'records' : database_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif get_database_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{get_database_route_function_response['file_name']}:{get_database_route_function_response['step']}] - {get_database_route_function_response['message']}")
-                response = (jsonify({'message' : get_database_route_function_response['message']}), 500)
+            elif database_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{database_route_function_response['file_name']}:{database_route_function_response['step']}] - {database_route_function_response['message']}")
+                response = (jsonify({'message' : database_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
@@ -102,15 +102,15 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
 
-            # Calling "get_users_route_function" Function
-            get_users_route_function_response = get_users_route_function(dummy_database_file_path = str(dummy_database_file_path), records_limit = records_limit)
-            if get_users_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : get_users_route_function_response['message']}), 200)
+            # Calling "users_route_function" Function
+            users_route_function_response = users_route_function(dummy_database_file_path = str(dummy_database_file_path), records_limit = records_limit)
+            if users_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'records' : users_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif get_users_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{get_users_route_function_response['file_name']}:{get_users_route_function_response['step']}] - {get_users_route_function_response['message']}")
-                response = (jsonify({'message' : get_users_route_function_response['message']}), 500)
+            elif users_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{users_route_function_response['file_name']}:{users_route_function_response['step']}] - {users_route_function_response['message']}")
+                response = (jsonify({'message' : users_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
@@ -135,15 +135,15 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
 
-            # Calling "get_post_route_function" Function
-            get_post_route_function_response = get_post_route_function(database_file_path = str(dummy_database_file_path), records_limit = records_limit)
-            if get_post_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : get_post_route_function_response['message']}), 200)
+            # Calling "post_route_function" Function
+            post_route_function_response = post_route_function(database_file_path = str(dummy_database_file_path), records_limit = records_limit)
+            if post_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify({'records' : post_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif get_post_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{get_post_route_function_response['file_name']}:{get_post_route_function_response['step']}] - {get_post_route_function_response['message']}")
-                response = (jsonify({'message' : get_post_route_function_response['message']}), 500)
+            elif post_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{post_route_function_response['file_name']}:{post_route_function_response['step']}] - {post_route_function_response['message']}")
+                response = (jsonify({'message' : post_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
@@ -167,15 +167,15 @@ if __name__ == '__main__':
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
 
-            # Calling "get_profile_route_function" Function
-            get_profile_route_function_response = get_profile_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
-            if get_profile_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify(get_profile_route_function_response['message']), 200)
+            # Calling "profile_route_function" Function
+            profile_route_function_response = profile_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
+            if profile_route_function_response['status'] == 'SUCCESS':
+                response = (jsonify(profile_route_function_response['message']), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
-            elif get_profile_route_function_response['status'] == 'ERROR':
-                print(f"ERROR - [{get_profile_route_function_response['file_name']}:{get_profile_route_function_response['step']}] - {get_profile_route_function_response['message']}")
-                response = (jsonify({'message' : get_profile_route_function_response['message']}), 500)
+            elif profile_route_function_response['status'] == 'ERROR':
+                print(f"ERROR - [{profile_route_function_response['file_name']}:{profile_route_function_response['step']}] - {profile_route_function_response['message']}")
+                response = (jsonify({'message' : profile_route_function_response['message']}), 500)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             else:
