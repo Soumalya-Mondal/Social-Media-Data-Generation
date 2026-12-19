@@ -131,7 +131,7 @@ if __name__ == '__main__':
             # Calling "profile_route_function" Function
             profile_route_function_response = profile_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
             if profile_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : profile_route_function_response['message']}), 200)
+                response = (jsonify({'user_details' : profile_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             elif profile_route_function_response['status'] == 'ERROR':
@@ -163,7 +163,7 @@ if __name__ == '__main__':
             # Calling "user_posts_route_function" Function
             user_posts_route_function_response = user_posts_route_function(database_file_path = str(dummy_database_file_path), user_id = str(user_id))
             if user_posts_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify({'records' : user_posts_route_function_response['message']['records']}), 200)
+                response = (jsonify({'user_post_details' : user_posts_route_function_response['message']['records']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             elif user_posts_route_function_response['status'] == 'ERROR':
@@ -195,7 +195,7 @@ if __name__ == '__main__':
             # Calling "post_route_function" Function
             post_route_function_response = post_route_function(database_file_path = str(dummy_database_file_path), post_id = str(post_id))
             if post_route_function_response['status'] == 'SUCCESS':
-                response = (jsonify(post_route_function_response['message']), 200)
+                response = (jsonify({'post_details' : post_route_function_response['message']}), 200)
                 write_server_log(log_database_file_path = str(log_database_file_path), request_method = str(request.method), request_http_headers = json.dumps(dict(request.headers)), request_path = str(request.path), request_parameter = str(urlencode(request.args)), response_status_code = int(response[1]), response_http_headers = json.dumps(dict(response[0].headers)), response_size_in_bytes = len(response[0].get_data()), client_ip = str(request.remote_addr) if request.remote_addr else 'unknown')
                 return response
             elif post_route_function_response['status'] == 'ERROR':

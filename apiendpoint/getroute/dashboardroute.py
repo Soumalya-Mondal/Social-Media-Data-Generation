@@ -54,21 +54,21 @@ def dashboard_route_function(dummy_database_file_path: str) -> dict:
                 country_users_data[str(users_count_row[0] or 'Unknown')] = {
                     'country_code' : str(users_count_row[0] or 'Unknown'),
                     'country' : str(users_count_row[1] or 'Unknown'),
-                    'users_count' : 0,
-                    'cities_users' : []
+                    'user_counts' : 0,
+                    'city_users' : []
                 }
 
-            country_users_data[str(users_count_row[0] or 'Unknown')]['users_count'] += int(users_count_row[4] or 0)
-            country_users_data[str(users_count_row[0] or 'Unknown')]['cities_users'].append({
+            country_users_data[str(users_count_row[0] or 'Unknown')]['user_counts'] += int(users_count_row[4] or 0)
+            country_users_data[str(users_count_row[0] or 'Unknown')]['city_users'].append({
                 'city_code' : str(users_count_row[2] or 'Unknown'),
                 'city' : str(users_count_row[3] or 'Unknown'),
-                'users_count' : int(users_count_row[4] or 0)
+                'user_counts' : int(users_count_row[4] or 0)
             })
 
         # Building Dashboard Route Response
         dashboard_route_function_response_data = {
-            'users_count' : int(total_counts_row[0] or 0),
-            'posts_count' : int(total_counts_row[1] or 0),
+            'user_counts' : int(total_counts_row[0] or 0),
+            'post_counts' : int(total_counts_row[1] or 0),
             'country_users' : list(country_users_data.values())
         }
     except Exception as error:

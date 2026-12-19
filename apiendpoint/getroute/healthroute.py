@@ -15,7 +15,6 @@ def health_route_function() -> dict:
             'os' : platform.platform(),
             'architecture' : platform.machine(),
             'cpu_count' : psutil.cpu_count(),
-            'cpu_temp' : float(next(iter(psutil.sensors_temperatures().values()))[0].current) if psutil.sensors_temperatures() else 'Unknown',
             'total_memory_in_bytes' : int(virtual_memory.total),
             'used_memory_in_bytes' : int(virtual_memory.used),
             'free_memory_in_bytes' : int(virtual_memory.total - virtual_memory.used),

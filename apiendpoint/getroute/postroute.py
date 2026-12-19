@@ -45,7 +45,8 @@ def post_route_function(database_file_path: str, post_id: str) -> dict:
             SELECT
                 pr.user_first_name,
                 pr.user_last_name,
-                c.comment_content
+                c.comment_content,
+                c.comment_id
             FROM comments AS c
             JOIN profiles AS pr ON pr.user_id = c.user_id
             WHERE c.post_id = ?
@@ -54,20 +55,31 @@ def post_route_function(database_file_path: str, post_id: str) -> dict:
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Route-Function', 'step' : '4', 'message' : str(error)}
 
-    # Connecting To Database And Fetching Like/Dislike User IDs For Post:S5
+    # Connecting To Database And Fetching Comment Like Counts:S5
     try:
-        post_likes_db_connection = sqlite3.connect(database_file_path_object)
-        post_likes_db_cursor = post_likes_db_connection.cursor()
-        post_likes_rows = post_likes_db_cursor.execute('''
-            SELECT
-                l.user_id,
-                l.like_status
-            FROM posts AS p
-            LEFT JOIN likes AS l ON l.post_id = p.post_id
-            LEFT JOIN users AS u ON u.user_id = l.user_id
-            WHERE p.post_id = ?
-        ''', (post_id,)).fetchall()
-        post_likes_db_connection.close()
+        comment_reaction_counts = {}
+        comment_id_list = [post_comment_row[3] for post_comment_row in post_comments_rows if post_comment_row[3] is not None]
+        if comment_id_list:
+            placeholders = ', '.join('?' * len(comment_id_list))
+            comment_likes_db_connection = sqlite3.connect(database_file_path_object)
+            comment_likes_db_cursor = comment_likes_db_connection.cursor()
+            comment_likes_rows = comment_likes_db_cursor.execute(f'''
+                SELECT
+                    comment_id,
+                    like_status,
+                    COUNT(*) AS reaction_count
+                FROM comment_likes
+                WHERE comment_id IN ({placeholders})
+                GROUP BY comment_id, like_status
+            ''', tuple(comment_id_list)).fetchall()
+            comment_likes_db_connection.close()
+            for comment_likes_row in comment_likes_rows:
+                comment_reaction_id = comment_likes_row[0]
+                comment_reaction_status = comment_likes_row[1]
+                comment_reaction_count = comment_likes_row[2]
+                if comment_reaction_id not in comment_reaction_counts:
+                    comment_reaction_counts[comment_reaction_id] = {}
+                comment_reaction_counts[comment_reaction_id][comment_reaction_status] = int(comment_reaction_count)
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Route-Function', 'step' : '5', 'message' : str(error)}
 
@@ -76,23 +88,13 @@ def post_route_function(database_file_path: str, post_id: str) -> dict:
         # Building Post Comments List
         post_comments_list = []
         for post_comment_row in post_comments_rows:
+            comment_id = post_comment_row[3]
             post_comments_list.append({
                 'user_name' : f"{(post_comment_row[0] or 'Unknown').title()} {(post_comment_row[1] or 'Unknown').title()}",
-                'comment' : str(post_comment_row[2] or 'Unknown')
+                'comment_content' : str(post_comment_row[2] or 'Unknown'),
+                'comment_like_counts' : int(comment_reaction_counts.get(comment_id, {}).get('Like', 0)),
+                'comment_dislike_counts' : int(comment_reaction_counts.get(comment_id, {}).get('Dislike', 0))
             })
-
-        # Building Like And Dislike User IDs Lists
-        liked_user_ids = []
-        disliked_user_ids = []
-        for post_likes_row in post_likes_rows:
-            like_user_id = post_likes_row[0]
-            like_status = post_likes_row[1]
-            if like_user_id is None or like_status is None:
-                continue
-            if like_status == 'Like':
-                liked_user_ids.append(str(like_user_id))
-            elif like_status == 'Dislike':
-                disliked_user_ids.append(str(like_user_id))
 
         # Building Post Route Response
         if not post_detail_row:
@@ -100,9 +102,7 @@ def post_route_function(database_file_path: str, post_id: str) -> dict:
                 'post_title' : 'Unknown',
                 'post_body' : 'Unknown',
                 'like_counts' : 0,
-                'liked_user_ids' : liked_user_ids,
                 'dislike_counts' : 0,
-                'disliked_user_ids' : disliked_user_ids,
                 'post_comments' : post_comments_list
             }
         else:
@@ -110,9 +110,7 @@ def post_route_function(database_file_path: str, post_id: str) -> dict:
                 'post_title' : str(post_detail_row[0] or 'Unknown'),
                 'post_body' : str(post_detail_row[1] or 'Unknown'),
                 'like_counts' : int(post_detail_row[2] or 0),
-                'liked_user_ids' : liked_user_ids,
                 'dislike_counts' : int(post_detail_row[3] or 0),
-                'disliked_user_ids' : disliked_user_ids,
                 'post_comments' : post_comments_list
             }
     except Exception as error:
