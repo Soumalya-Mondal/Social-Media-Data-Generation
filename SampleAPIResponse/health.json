@@ -1,13 +1,13 @@
 {
-    "system_info": {
-        "architecture": "x86_64",
-        "cpu_count": 8,
-        "free_memory_in_bytes": 3226136576,
-        "free_storage_in_bytes": 446518038528,
-        "os": "Linux-7.3.8-4-omarchy-x86_64-with-glibc2.44",
-        "total_memory_in_bytes": 7989657600,
-        "total_storage_in_bytes": 509943480320,
-        "used_memory_in_bytes": 4763521024,
-        "used_storage_in_bytes": 63425441792
-    }
+  "system_info": {
+    "architecture": "x86_64",
+    "cpu_count": 8,
+    "free_memory_in_bytes": 3164807168,
+    "free_storage_in_bytes": 446365741056,
+    "os": "Linux-7.3.8-4-omarchy-x86_64-with-glibc2.44",
+    "total_memory_in_bytes": 7989657600,
+    "total_storage_in_bytes": 509943480320,
+    "used_memory_in_bytes": 4824850432,
+    "used_storage_in_bytes": 63577739264
+  }
 }

@@ -253,19 +253,19 @@ cp .env.example .env
 The example and all six script fallbacks use:
 
 ```dotenv
-USERS_COUNT=1000
-FOLLOWERS_COUNT=500
-POSTS_COUNT=20000
-POST_LIKES_COUNT=100000
-COMMENTS_COUNT=10000
-COMMENT_LIKES_COUNT=100000
+USERS_COUNT=100
+FOLLOWERS_COUNT=50
+POSTS_COUNT=2000
+POST_LIKES_COUNT=1000
+COMMENTS_COUNT=1000
+COMMENT_LIKES_COUNT=1000
 ```
 
 Spaces around `=` in `.env.example` are accepted by `python-dotenv`. Existing process environment variables override `.env`; existing `.env` values are not rewritten when defaults change. A missing `.env` still selects these fallbacks unless process values override them—it does **not** select a smaller trial dataset.
 
-`FOLLOWERS_COUNT` is a total attempt budget, not a guaranteed row count or followers per user. `POST_LIKES_COUNT` and `COMMENT_LIKES_COUNT` each combine `Like`/`Dislike` reactions, capped at the possible user–post and user–comment pairs respectively on a fresh table. The example requests 100,000 post reactions out of 20,000,000 possible pairs and 100,000 comment reactions out of 10,000,000 possible pairs, not complete reaction matrices. Rename an older `.env`'s `LIKES_COUNT` to `POST_LIKES_COUNT` and add `COMMENT_LIKES_COUNT`; the old name is not read. See [Configuration](#configuration) for prerequisites and validation limitations.
+`FOLLOWERS_COUNT` is a total attempt budget, not a guaranteed row count or followers per user. `POST_LIKES_COUNT` and `COMMENT_LIKES_COUNT` each combine `Like`/`Dislike` reactions, capped at the possible user–post and user–comment pairs respectively on a fresh table. The example requests 1,000 post reactions out of 200,000 possible pairs and 1,000 comment reactions out of 100,000 possible pairs, not complete reaction matrices. Rename an older `.env`'s `LIKES_COUNT` to `POST_LIKES_COUNT` and add `COMMENT_LIKES_COUNT`; the old name is not read. See [Configuration](#configuration) for prerequisites and validation limitations.
 
-The example includes 1,000 Argon2 hashes, 20,000 multi-paragraph posts, 10,000 comments, and 100,000 reactions each to posts and comments, so it can take substantial time, memory, and disk space. Use the [smaller trial](#optional-smaller-trial-dataset) for a quick first run.
+The example includes 100 Argon2 hashes, 2,000 multi-paragraph posts, 1,000 comments, and 1,000 reactions each to posts and comments, so it is suitable for a quick first run. Scale the counts upward for larger datasets.
 
 ### 3. Prepare storage and backups
 
@@ -440,12 +440,12 @@ Use distinct files for the two schemas. `CREATE TABLE IF NOT EXISTS` preserves e
 
 | Variable | Script fallback | `.env.example` | Effect |
 | --- | --- | --- | --- |
-| `USERS_COUNT` | `1000` | `1000` | New accounts; profiles are then generated for all account IDs |
-| `FOLLOWERS_COUNT` | `500` | `500` | Random follow-pair attempts |
-| `POSTS_COUNT` | `20000` | `20000` | New post records |
-| `POST_LIKES_COUNT` | `100000` | `100000` | New positive/negative post reactions, capped at users × posts on a fresh run |
-| `COMMENTS_COUNT` | `10000` | `10000` | New comment records |
-| `COMMENT_LIKES_COUNT` | `100000` | `100000` | New positive/negative comment reactions, capped at users × comments on a fresh run |
+| `USERS_COUNT` | `100` | `100` | New accounts; profiles are then generated for all account IDs |
+| `FOLLOWERS_COUNT` | `50` | `50` | Random follow-pair attempts |
+| `POSTS_COUNT` | `2000` | `2000` | New post records |
+| `POST_LIKES_COUNT` | `1000` | `1000` | New positive/negative post reactions, capped at users × posts on a fresh run |
+| `COMMENTS_COUNT` | `1000` | `1000` | New comment records |
+| `COMMENT_LIKES_COUNT` | `1000` | `1000` | New positive/negative comment reactions, capped at users × comments on a fresh run |
 
 All counts use `int(...)`, parsed sequentially in one `try` block: users, follows, posts, comments, post reactions, then comment reactions. Invalid integers print `ERROR - [Create-Dummy-Records:S4]`, but the script **continues to deletion and generation**. Previously assigned counts may remain usable; unassigned counts produce later errors. Existing process values take precedence over `.env` under the default `load_dotenv()` behavior, and missing values independently use their fallbacks. `LIKES_COUNT` is ignored; it is not a fallback alias for `POST_LIKES_COUNT`.
 
