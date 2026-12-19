@@ -35,11 +35,11 @@ if __name__ == '__main__':
     # Loading Environment Variables From ".env" File:S4
     try:
         load_dotenv(dotenv_path = env_file_path_object)
-        USERS_COUNT = int(os.getenv('USERS_COUNT', '10000'))
-        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '5000'))
-        POSTS_COUNT = int(os.getenv('POSTS_COUNT', '200000'))
-        COMMENTS_COUNT = int(os.getenv('COMMENTS_COUNT', '10000000'))
-        LIKES_COUNT = int(os.getenv('LIKES_COUNT', '1000000'))
+        USERS_COUNT = int(os.getenv('USERS_COUNT', '1000'))
+        FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '500'))
+        POSTS_COUNT = int(os.getenv('POSTS_COUNT', '20000'))
+        COMMENTS_COUNT = int(os.getenv('COMMENTS_COUNT', '10000'))
+        LIKES_COUNT = int(os.getenv('LIKES_COUNT', '100000'))
     except Exception as error:
         print(f'ERROR - [Create-Dummy-Records:S4] - {str(error)}')
 

@@ -9,6 +9,7 @@ def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str,
         import sqlite3
         import secrets
         import string
+        import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Posts-Generator', 'step' : '1', 'message' : str(error)}
 
@@ -30,11 +31,9 @@ def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str,
         posts_generator_db_cursor = posts_generator_db_connection.cursor()
         posts_generator_db_cursor.execute('SELECT user_id FROM users')
         user_id_rows = posts_generator_db_cursor.fetchall()
-
         if not user_id_rows:
             posts_generator_db_connection.close()
             return {'status' : 'ERROR', 'file_name' : 'Posts-Generator', 'step' : '4', 'message' : 'No Users Found In "users" Table'}
-
         user_id_list = [row[0] for row in user_id_rows]
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Posts-Generator', 'step' : '4', 'message' : str(error)}
@@ -47,17 +46,14 @@ def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str,
                 posts_generator_db_cursor.execute('SELECT 1 FROM posts WHERE post_id = ?', (generated_post_id,))
                 if posts_generator_db_cursor.fetchone() is None:
                     break
-
             # Generate Random Post Title Text
             post_title = ' '.join(faker_object.words(nb = faker_object.random_int(min = 10, max = 20))).capitalize() or 'Unknown'
-
             # Generate Random Post Body Text
             post_body_paragraphs = []
             for _ in range(faker_object.random_int(min = 3, max = 5)):
                 post_paragraph = ' '.join(faker_object.words(nb = faker_object.random_int(min = 50, max = 100))).capitalize() + '.'
                 post_body_paragraphs.append(post_paragraph)
             post_body = '\n\n'.join(post_body_paragraphs) or 'Unknown'
-
             posts_generator_db_cursor.execute('''
                 INSERT INTO posts (
                     post_id,
@@ -80,5 +76,12 @@ def posts_generator(dummy_database_file_path: str, post_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Posts-Generator', 'step' : '5', 'message' : str(error)}
 
-    # Return Success:S6
-    return {'status' : 'SUCCESS', 'file_name' : 'Posts-Generator', 'step' : '6', 'message' : f'{post_count} Post(s) Generated And Inserted Successfully'}
+    # Deleting "user_id_list" To Free Up Memory:S6
+    try:
+        del user_id_list
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Posts-Generator', 'step' : '6', 'message' : str(error)}
+
+    # Return Success:S7
+    return {'status' : 'SUCCESS', 'file_name' : 'Posts-Generator', 'step' : '7', 'message' : f'{post_count} Post(s) Generated And Inserted Successfully'}

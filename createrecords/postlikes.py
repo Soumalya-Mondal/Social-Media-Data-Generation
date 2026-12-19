@@ -7,6 +7,7 @@ def post_likes(dummy_database_file_path: str, likes_count: int) -> dict[str, str
         from zoneinfo import ZoneInfo
         import sqlite3
         import secrets
+        import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '1', 'message' : str(error)}
 
@@ -23,7 +24,6 @@ def post_likes(dummy_database_file_path: str, likes_count: int) -> dict[str, str
         fetch_post_id_db_cursor.execute('SELECT post_id FROM posts')
         post_id_list = [post_id_row[0] for post_id_row in fetch_post_id_db_cursor.fetchall()]
         fetch_post_id_db_connection.close()
-
         if not post_id_list:
             return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '3', 'message' : 'No Posts Found In "posts" Table'}
     except Exception as error:
@@ -36,7 +36,6 @@ def post_likes(dummy_database_file_path: str, likes_count: int) -> dict[str, str
         fetch_user_id_db_cursor.execute('SELECT user_id FROM users')
         user_id_list = [user_id_row[0] for user_id_row in fetch_user_id_db_cursor.fetchall()]
         fetch_user_id_db_connection.close()
-
         if not user_id_list:
             return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '4', 'message' : 'No Users Found In "users" Table'}
     except Exception as error:
@@ -72,5 +71,13 @@ def post_likes(dummy_database_file_path: str, likes_count: int) -> dict[str, str
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '5', 'message' : str(error)}
 
-    # Return Success:S6
-    return {'status' : 'SUCCESS', 'file_name' : 'Post-Likes', 'step' : '6', 'message' : f'{inserted_like_count} Post Like(s) Generated And Inserted Successfully'}
+    # Deleting "post_id_list" And "user_id_list" To Free Up Memory:S6
+    try:
+        del post_id_list
+        del user_id_list
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Post-Likes', 'step' : '6', 'message' : str(error)}
+
+    # Return Success:S7
+    return {'status' : 'SUCCESS', 'file_name' : 'Post-Likes', 'step' : '7', 'message' : f'{inserted_like_count} Post Like(s) Generated And Inserted Successfully'}

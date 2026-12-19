@@ -7,6 +7,7 @@ def followers_generation(dummy_database_file_path: str, followers_count: int) ->
         from zoneinfo import ZoneInfo
         import sqlite3
         import secrets
+        import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '1', 'message' : str(error)}
 
@@ -30,9 +31,7 @@ def followers_generation(dummy_database_file_path: str, followers_count: int) ->
     try:
         followers_generation_db_connection = sqlite3.connect(dummy_database_file_path_object)
         followers_generation_db_cursor = followers_generation_db_connection.cursor()
-
         generated_follow_pair_set = set()
-
         for _ in range(followers_count):
             # Selecting Random Follower User
             follower_user_id = secrets.choice(fetched_user_id_list)
@@ -48,7 +47,6 @@ def followers_generation(dummy_database_file_path: str, followers_count: int) ->
                 continue
             # Adding Follow Pair To Generated Set
             generated_follow_pair_set.add(follow_pair)
-
             followers_generation_db_cursor.execute('''
                 INSERT INTO follows (
                     follower_user_id,
@@ -60,11 +58,19 @@ def followers_generation(dummy_database_file_path: str, followers_count: int) ->
                 follow_pair[1],
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
-
         followers_generation_db_connection.commit()
         followers_generation_db_connection.close()
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '4', 'message' : str(error)}
 
-    # Return Success:S5
-    return {'status' : 'SUCCESS', 'file_name' : 'Followers-Generation', 'step' : '5', 'message' : f'{len(generated_follow_pair_set)} Follower(s) Generated And Inserted Successfully'}
+    # Deleting "fetched_user_id_list" And "generated_follow_pair_set" To Free Up Memory:S5
+    try:
+        generated_follower_count = len(generated_follow_pair_set)
+        del fetched_user_id_list
+        del generated_follow_pair_set
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Followers-Generation', 'step' : '5', 'message' : str(error)}
+
+    # Return Success:S6
+    return {'status' : 'SUCCESS', 'file_name' : 'Followers-Generation', 'step' : '6', 'message' : f'{generated_follower_count} Follower(s) Generated And Inserted Successfully'}

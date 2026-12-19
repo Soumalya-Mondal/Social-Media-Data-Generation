@@ -8,6 +8,7 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
         from faker import Faker
         import sqlite3
         import secrets
+        import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '1', 'message' : str(error)}
 
@@ -30,7 +31,6 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
         fetch_post_id_db_cursor.execute('SELECT post_id FROM posts')
         post_id_list = [post_id_row[0] for post_id_row in fetch_post_id_db_cursor.fetchall()]
         fetch_post_id_db_connection.close()
-
         if not post_id_list:
             return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '4', 'message' : 'No Posts Found In "posts" Table'}
     except Exception as error:
@@ -43,7 +43,6 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
         fetch_user_id_db_cursor.execute('SELECT user_id FROM users')
         user_id_list = [user_id_row[0] for user_id_row in fetch_user_id_db_cursor.fetchall()]
         fetch_user_id_db_connection.close()
-
         if not user_id_list:
             return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '5', 'message' : 'No Users Found In "users" Table'}
     except Exception as error:
@@ -53,7 +52,6 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
     try:
         comments_generator_db_connection = sqlite3.connect(dummy_database_file_path_object)
         comments_generator_db_cursor = comments_generator_db_connection.cursor()
-
         for _ in range(comment_count):
             comments_generator_db_cursor.execute('''
                 INSERT INTO comments (
@@ -68,11 +66,18 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
                 faker_object.text(max_nb_chars = 300),
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
-
         comments_generator_db_connection.commit()
         comments_generator_db_connection.close()
     except Exception as error:
-        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '5', 'message' : str(error)}
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '6', 'message' : str(error)}
 
-    # Return Success:S7
-    return {'status' : 'SUCCESS', 'file_name' : 'Comments-Generator', 'step' : '7', 'message' : f'{comment_count} Comment(s) Generated And Inserted Successfully'}
+    # Deleting "post_id_list" And "user_id_list" To Free Up Memory:S7
+    try:
+        del post_id_list
+        del user_id_list
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '7', 'message' : str(error)}
+
+    # Return Success:S8
+    return {'status' : 'SUCCESS', 'file_name' : 'Comments-Generator', 'step' : '8', 'message' : f'{comment_count} Comment(s) Generated And Inserted Successfully'}

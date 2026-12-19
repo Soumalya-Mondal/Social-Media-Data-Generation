@@ -9,6 +9,7 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
         import sqlite3
         import secrets
         import string
+        import gc
         from argon2 import PasswordHasher
         import pycountry
     except Exception as error:
@@ -37,14 +38,12 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
     try:
         users_generator_db_connection = sqlite3.connect(dummy_database_file_path_object)
         users_generator_db_cursor = users_generator_db_connection.cursor()
-
         for _ in range(user_count):
             while True:
                 generated_user_id = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
                 users_generator_db_cursor.execute('SELECT 1 FROM users WHERE user_id = ?', (generated_user_id,))
                 if users_generator_db_cursor.fetchone() is None:
                     break
-
             users_generator_db_cursor.execute('''
                 INSERT INTO users (
                     user_id,
@@ -64,6 +63,7 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
             ))
         users_generator_db_connection.commit()
         users_generator_db_connection.close()
+        print(f'SUCCESS - {user_count} User(s) Records Generated And Inserted Successfully')
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '4', 'message' : str(error)}
 
@@ -95,13 +95,28 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
             else:
                 profile_birth_day = faker_object.random_int(min = 1, max = 31)
 
-            # Generating Country And Country Code
-            try:
-                generated_country = faker_object.country()
-                generated_country_code = pycountry.countries.lookup(generated_country).alpha_3
-            except Exception:
+            # Generating "user_country", "user_country_code", "user_city" And "user_city_code"
+            city_generation_attempt_count = 0
+            while city_generation_attempt_count < 100:
+                city_generation_attempt_count += 1
+                try:
+                    generated_country = faker_object.country()
+                    generated_country_code = pycountry.countries.lookup(generated_country).alpha_3
+                    generated_city_object = secrets.choice(list(pycountry.subdivisions))
+                    generated_city = generated_city_object.name
+                    generated_city_code = generated_city_object.code
+                    if not generated_country or not generated_country_code or not generated_city or not generated_city_code:
+                        continue
+                    if generated_country == 'Unknown' or generated_country_code == 'Unknown' or generated_city == 'Unknown' or generated_city_code == 'Unknown':
+                        continue
+                    break
+                except Exception:
+                    continue
+            else:
                 generated_country = 'Unknown'
                 generated_country_code = 'Unknown'
+                generated_city = 'Unknown'
+                generated_city_code = 'Unknown'
 
             profiles_insert_db_cursor.execute('''
                 INSERT INTO profiles (
@@ -112,12 +127,13 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                     user_birth_month,
                     user_birth_year,
                     user_address,
-                    user_city,
                     user_country,
                     user_country_code,
+                    user_city,
+                    user_city_code,
                     user_bio,
                     row_created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 profile_user_id,
                 faker_object.first_name() or 'Unknown',
@@ -126,9 +142,10 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
                 profile_birth_month,
                 profile_birth_year,
                 faker_object.street_address() or 'Unknown',
-                faker_object.city() or 'Unknown',
-                generated_country or 'Unknown',
-                generated_country_code or 'Unknown',
+                generated_country,
+                generated_country_code,
+                generated_city,
+                generated_city_code,
                 faker_object.text(max_nb_chars = 200).replace('\n', ' ') or 'Unknown',
                 datetime.now(timezone.utc).astimezone(ZoneInfo('Asia/Kolkata')).isoformat()
             ))
@@ -137,5 +154,12 @@ def users_generator(dummy_database_file_path: str, user_count: int) -> dict[str,
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '6', 'message' : str(error)}
 
-    # Return Success:S7
-    return {'status' : 'SUCCESS', 'file_name' : 'Users-Generator', 'step' : '7', 'message' : f'{user_count} User(s) Generated And Inserted Successfully'}
+    # Deleting "fetched_user_id_list" To Free Up Memory:S7
+    try:
+        del fetched_user_id_list
+        gc.collect()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'Users-Generator', 'step' : '7', 'message' : str(error)}
+
+    # Return Success:S8
+    return {'status' : 'SUCCESS', 'file_name' : 'Users-Generator', 'step' : '8', 'message' : f'{user_count} Profile(s) Records Generated And Inserted Successfully'}

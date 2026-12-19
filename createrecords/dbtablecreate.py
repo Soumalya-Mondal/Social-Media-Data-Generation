@@ -91,9 +91,10 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
                     )
                 ) STORED,
                 user_address TEXT NOT NULL DEFAULT 'Unknown',
-                user_city TEXT NOT NULL DEFAULT 'Unknown',
                 user_country TEXT NOT NULL DEFAULT 'Unknown',
                 user_country_code TEXT NOT NULL DEFAULT 'Unknown',
+                user_city TEXT NOT NULL DEFAULT 'Unknown',
+                user_city_code TEXT NOT NULL DEFAULT 'Unknown',
                 user_bio TEXT NOT NULL DEFAULT 'Unknown',
                 row_created_at TEXT NOT NULL,
                 CONSTRAINT fk_profiles_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -184,4 +185,4 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '9', 'message' : str(error)}
 
     # Return Success:S10
-    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '10', 'message' : 'Table Created Successfully'}
+    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '10', 'message' : 'Tables Created Successfully'}
