@@ -2,7 +2,7 @@
 
 **A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and querying them as JSON.**
 
-The project generates fictional accounts, profiles, directed follows, posts, comments, and positive/negative reactions to both posts and comments in SQLite. A standalone generator prepares the databases, and a separate Flask application serves a welcome message, host health information, country/subdivision dashboard statistics, user profiles with bios and activity/follow counts, posts by a user, and individual posts with comments and post/comment reaction counts. Requests handled by the application are logged to a second SQLite database.
+The project generates fictional accounts, profiles, directed follows, posts, comments, and positive/negative reactions to both posts and comments in SQLite. A standalone generator prepares the databases, and a separate Flask application serves a welcome message, host health information, country/subdivision dashboard statistics, compact profile summaries, full profiles with account/follow details and nested posts/comments/reactions, posts by a user, and individual posts with comments and post/comment reaction counts. Requests handled by the application are logged to a second SQLite database.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
@@ -20,6 +20,7 @@ The project generates fictional accounts, profiles, directed follows, posts, com
 - [Installation and quick start](#installation-and-quick-start)
 - [Configuration](#configuration)
 - [HTTP endpoints](#http-endpoints)
+  - [Full-profile lookup](#full-profile-lookup)
 - [Request logging](#request-logging)
 - [Database schema](#database-schema)
 - [Data-generation modules](#data-generation-modules)
@@ -36,7 +37,7 @@ The codebase has four responsibilities:
 
 1. **Schema initialization:** create seven social-media tables and a separate `server_log` table.
 2. **Synthetic generation:** populate accounts/profiles, follows, posts with authors and visibility, post reactions, comments with IDs, and comment reactions.
-3. **HTTP responses:** query existing data and host information through six GET routes.
+3. **HTTP responses:** query existing data and host information through seven GET routes.
 4. **Request logging:** store request metadata, serialized headers, response status, and response-body byte counts.
 
 ### Current HTTP interface
@@ -47,12 +48,15 @@ The codebase has four responsibilities:
 | `GET` | `/health` | `{"system_info": {...}}` with host OS, architecture, CPU, memory, and storage information |
 | `GET` | `/dashboard` | `{"records": {"user_counts": ..., "post_counts": ..., "country_users": [...]}}` with nested `city_users` per country |
 | `GET` | `/api/profile?userid=<user-id>` | `{"user_details": {...}}` with eleven fields: names, bio, location codes, and six activity/follow counts |
+| `GET` | `/api/fullprofile?userid=<user-id>` | `{"user_details": {"user_profile_details": {...}, "user_follow_details": {...}, "user_posts_details": {...}}}` with account data, follow identities, posts, comments, and reaction identities/counts |
 | `GET` | `/api/userposts?userid=<user-id>` | `{"user_post_details": [...]}` with all posts by that user; each five-field record includes title/body and reaction/comment counts |
 | `GET` | `/api/post?postid=<post-id>` | `{"post_details": {...}}` with five fields: title/body, separate like/dislike counts, and `post_comments` containing comment reaction counts |
 
 **Changes from the older README/API:** dashboard uses `user_counts`, `post_counts`, and `city_users`; country and subdivision totals also use `user_counts`. Profile responses use `user_details`, include `user_bio` and `followed_counts`, and no longer return activity ID lists. User-post responses use `user_post_details` and omit post/reaction/comment IDs. Single-post responses use `post_details`; each comment has `user_name`, `comment_content`, `comment_like_counts`, and `comment_dislike_counts`. `/health` has nine fields and no `cpu_temp`. Generation uses `POST_LIKES_COUNT` and `COMMENT_LIKES_COUNT`; the old `LIKES_COUNT` environment variable is ignored, and `post_likes()` requires `post_likes_count`. Comments have unique `comment_id` values and a separate `comment_likes` table. `/` is welcome-only. `/database`, `/api/users`, and `/api/posts` are not registered and return Flask's default HTTP `404`. No route implements the old `records` limit or field selection, and there are no legacy route or import aliases. See the endpoint sections for exact current shapes.
 
-Account emails, generated usernames, birth dates, addresses, and full follow/reaction/comment rows remain available through SQLite, not dedicated HTTP endpoints. `/api/profile` exposes the bio, and `/api/post` exposes comment text, commenter display names, and positive/negative comment-reaction counts from `comment_likes`. No HTTP response includes user, post, or comment IDs or activity ID lists; obtain lookup IDs from SQLite. Both `user_country_code` and `user_city_code` are exposed by `/api/profile` as `country_code` and `city_code`, and `/dashboard` includes both codes in its nested grouping.
+**Full-profile addition:** `/api/fullprofile` is a separate endpoint, not an alias or replacement for `/api/profile`. Both use `userid` and wrap their results in `user_details`, but full-profile responses contain three nested sections rather than the compact eleven-field summary. Full profiles expose account email, username, formatted birth date, address, verification as a JSON Boolean, account status, location names/codes, the account's own user ID, and followed/following/reacting-user IDs and display names. They also include post visibility and nested comment reactions. See [Full-profile lookup](#full-profile-lookup) for exact keys and limitations.
+
+`/api/profile`, `/api/userposts`, and `/api/post` still omit user/post/comment IDs and activity ID lists; `/api/fullprofile` is the exception for **user identities**, not post or comment IDs. No endpoint returns post IDs, comment IDs, password hashes, or row timestamps. Use SQLite to discover an initial user/post lookup ID or inspect complete table rows. `/api/profile` exposes location codes as `country_code`/`city_code`; `/api/fullprofile` retains `user_country_code`/`user_city_code` and adds their names; `/dashboard` includes both codes in its nested grouping.
 
 ### Generation pipeline
 
@@ -99,7 +103,7 @@ flowchart TD
     I --> N[Generate comment reactions]
     N --> J[Print unconditional final success line and exit]
     J -. Inspect all output and validate databases .-> K[Separately run app.py]
-    K --> L[Serve welcome, health, dashboard, profile, user-posts, and single-post routes]
+    K --> L[Serve welcome, health, dashboard, profile, full-profile, user-posts, and single-post routes]
     L --> M[Attempt synchronous request logging]
 ```
 
@@ -111,20 +115,22 @@ Both executable scripts resolve database paths from the **current working direct
 
 ```text
 Social-Media-Data-Generation/
-├── app.py                          # Serve existing data through six GET routes
+├── app.py                          # Serve existing data through seven GET routes
 ├── apiendpoint/
 │   └── getroute/
 │       ├── homeroute.py             # Welcome message for GET /
 │       ├── healthroute.py           # Host information for GET /health
 │       ├── dashboardroute.py        # Account/post totals and country/subdivision grouping
 │       ├── profileroute.py          # Names, bio, location codes, and activity/follow counts
+│       ├── fullprofileroute.py      # Account/follow details and nested posts/comments/reactions
 │       ├── userpostsroute.py        # User's post titles/bodies with reaction/comment counts
 │       └── postroute.py             # One post with comments and post/comment reaction counts
-├── APIResponse/                    # Saved illustrative JSON responses for all six routes
+├── APIResponse/                    # Saved illustrative JSON responses for all seven routes
 │   ├── home.json
 │   ├── health.json
 │   ├── dashboard.json
 │   ├── profile.json
+│   ├── fullprofile.json
 │   ├── userposts.json
 │   └── post.json
 ├── createdummyrecords.py           # Destructive reset and generation entry point
@@ -169,13 +175,14 @@ The support directories have no `__init__.py` files and are imported as namespac
 | `apiendpoint.getroute.healthroute` | `health_route_function()` | Return a host-information dictionary in `message` |
 | `apiendpoint.getroute.dashboardroute` | `dashboard_route_function(dummy_database_file_path: str)` | Return account/post totals and nested country/subdivision profile counts |
 | `apiendpoint.getroute.profileroute` | `profile_route_function(database_file_path: str, user_id: str)` | Return eleven profile fields with bio and activity/follow counts |
+| `apiendpoint.getroute.fullprofileroute` | `full_profile_route_function(database_file_path: str, user_id: str)` | Return nested account, follow, and authored-post details with comments and reaction identities/counts |
 | `apiendpoint.getroute.userpostsroute` | `user_posts_route_function(database_file_path: str, user_id: str)` | Return all posts by the user under helper `records`, with five fields per post |
 | `apiendpoint.getroute.postroute` | `post_route_function(database_file_path: str, post_id: str)` | Return five post fields with comments and post/comment reaction counts |
 | `log.writeserverlog` | `write_server_log(log_database_file_path: str, request_method: str, request_http_headers: str, request_path: str, request_parameter: str, response_status_code: int, response_http_headers: str, response_size_in_bytes: int, client_ip: str)` | Append a request log; all nine arguments are required |
 
 Schema/generator functions return four-field `dict[str, str]` results. API helpers return the same metadata keys, with a string or dictionary in a successful `message`; the user-posts helper's dictionary contains a `records` list. The logger returns `None` on success or an error dictionary on failure. See [Response contract](#response-contract-and-error-handling).
 
-Executing any of the 14 support modules directly only defines its function. `createdummyrecords.py` and `app.py` run their workflows only inside `if __name__ == '__main__'`. There is no importable `create_dummy_records()` pipeline function. The Flask object and routes are also created inside the main block, so `app.py` is not an importable Flask CLI/WSGI application or application factory.
+Executing any of the 15 support modules directly only defines its function. `createdummyrecords.py` and `app.py` run their workflows only inside `if __name__ == '__main__'`. There is no importable `create_dummy_records()` pipeline function. The Flask object and routes are also created inside the main block, so `app.py` is not an importable Flask CLI/WSGI application or application factory.
 
 ## Requirements and technology stack
 
@@ -328,6 +335,7 @@ curl http://127.0.0.1:5000/
 curl http://127.0.0.1:5000/health
 curl http://127.0.0.1:5000/dashboard
 curl 'http://127.0.0.1:5000/api/profile?userid=AbCdEf123456GhIj'
+curl 'http://127.0.0.1:5000/api/fullprofile?userid=AbCdEf123456GhIj'
 curl 'http://127.0.0.1:5000/api/userposts?userid=AbCdEf123456GhIj'
 curl 'http://127.0.0.1:5000/api/post?postid=MnOpQr789012StUv'
 ```
@@ -453,9 +461,10 @@ No range validation is implemented. For an error-free full pipeline, use **`USER
 | Host and port | `0.0.0.0:5000` |
 | Debug/reloader | `debug=True`, `use_reloader=False` |
 | User-posts list | All posts matching `userid`; no limit, pagination, or explicit ordering |
-| Profile/user-posts parameter | Exactly `userid`; required and nonempty, but not trimmed or format-validated |
+| Profile/full-profile/user-posts parameter | Exactly `userid`; required and nonempty, but not trimmed or format-validated |
 | Single-post parameter | Exactly `postid`; required and nonempty, but not trimmed or format-validated |
 | Profile fields | Five strings and six integer counts inside `user_details`; no ID lists or field selection |
+| Full-profile fields | Three sections inside `user_details`: account/profile data, follow counts/identities, and all authored posts with visibility, comments, and reaction counts/identities; no post/comment IDs or timestamps |
 | User-post fields | Two strings and three integer counts per entry in `user_post_details`; no IDs or field selection |
 | Single-post fields | Two strings, two integer counts, and `post_comments` inside `post_details`; no author, IDs, visibility, or timestamps |
 | Timestamp zone | `Asia/Kolkata`; ISO 8601 text with `+05:30` offset |
@@ -466,13 +475,13 @@ No range validation is implemented. For an error-free full pipeline, use **`USER
 | Location generation | Country alpha-3 lookup plus an independently sampled ISO subdivision name/code; up to 100 attempts, then all four fields become `'Unknown'` |
 | Logging | Synchronous insert with unredacted JSON header strings and serialized response-body byte count; no rotation |
 
-There are no project-defined environment variables or CLI options for paths, host, port, time zone, or random seed. Support functions accept explicit paths; the post/profile/user-posts helpers and comment-reaction generator use `database_file_path`, while the dashboard and other generators use `dummy_database_file_path`. The single-post helper requires `post_id`; the profile and user-posts helpers require `user_id`. No route implements the `records` or `fields` query parameters or a configurable result limit; dashboard's `records` response wrapper and the user-post helper's internal `records` key are unrelated to query limits.
+There are no project-defined environment variables or CLI options for paths, host, port, time zone, or random seed. Support functions accept explicit paths; the post/profile/full-profile/user-posts helpers and comment-reaction generator use `database_file_path`, while the dashboard and other generators use `dummy_database_file_path`. The single-post helper requires `post_id`; the profile, full-profile, and user-posts helpers require `user_id`. No route implements the `records` or `fields` query parameters or a configurable result limit; dashboard's `records` response wrapper and the user-post helper's internal `records` key are unrelated to query limits.
 
 ## HTTP endpoints
 
 Successful responses use HTTP `200`. Helpers do not generate records or validate database integrity. All database-backed helpers use ordinary `sqlite3.connect()` calls, **not read-only mode**: if a file is missing but its parent exists, SQLite can create an empty file before a query fails. Use the read-only inspection commands when you must avoid that side effect.
 
-Saved response examples are available in [APIResponse/home.json](APIResponse/home.json), [APIResponse/health.json](APIResponse/health.json), [APIResponse/dashboard.json](APIResponse/dashboard.json), [APIResponse/profile.json](APIResponse/profile.json), [APIResponse/userposts.json](APIResponse/userposts.json), and [APIResponse/post.json](APIResponse/post.json). They illustrate the current JSON shapes, not fixed values, live health readings, or IDs from your database.
+Saved response examples are available in [APIResponse/home.json](APIResponse/home.json), [APIResponse/health.json](APIResponse/health.json), [APIResponse/dashboard.json](APIResponse/dashboard.json), [APIResponse/profile.json](APIResponse/profile.json), [APIResponse/fullprofile.json](APIResponse/fullprofile.json), [APIResponse/userposts.json](APIResponse/userposts.json), and [APIResponse/post.json](APIResponse/post.json). They illustrate the current JSON shapes, not fixed values, live health readings, or IDs from your database.
 
 ### Welcome
 
@@ -886,9 +895,194 @@ print(result["message"])
 
 Both arguments are required. The Python keyword is `user_id`, not HTTP's `userid`. The helper does not enforce the route's missing/empty-ID check: an empty unmatched string can return `SUCCESS` with placeholders and independently queried counts. Direct calls do not log requests.
 
+### Full-profile lookup
+
+**`GET /api/fullprofile?userid=<user-id>`** calls `full_profile_route_function(database_file_path, user_id)` and returns its `message` dictionary inside **`user_details`**. Unlike `/api/profile`, this is a detailed account-and-authored-content view with exactly three sections: `user_profile_details`, `user_follow_details`, and `user_posts_details`.
+
+An illustrative response with one authored post, one comment, one follow in each direction, and positive/negative reactions is:
+
+```json
+{
+  "user_details": {
+    "user_profile_details": {
+      "user_id": "AbCdEf123456GhIj",
+      "user_email": "jane@example.com",
+      "user_is_verified": true,
+      "user_account_status": "active",
+      "user_first_name": "Jane",
+      "user_last_name": "Doe",
+      "user_name": "janedoe",
+      "user_birth_date": "15-Jun-1995",
+      "user_address": "123 Fictional Street",
+      "user_country": "United States",
+      "user_country_code": "USA",
+      "user_city": "California",
+      "user_city_code": "US-CA",
+      "user_bio": "An illustrative fictional profile bio."
+    },
+    "user_follow_details": {
+      "following_count": 1,
+      "following_user_details": [
+        {"following_user_id": "ZyXwVu987654TsRq", "following_user_name": "John Smith"}
+      ],
+      "followed_count": 1,
+      "followed_user_details": [
+        {"followed_user_id": "QrStUv345678WxYz", "followed_user_name": "Alex Jones"}
+      ]
+    },
+    "user_posts_details": {
+      "post_counts": 1,
+      "user_post_details": [
+        {
+          "post_title": "An illustrative fictional post title",
+          "post_body": "First fictional paragraph.\n\nSecond fictional paragraph.\n\nThird fictional paragraph.",
+          "post_visibility": "private",
+          "post_like_counts": 1,
+          "post_like_user_details": [
+            {"post_like_user_id": "ZyXwVu987654TsRq", "post_like_user_name": "John Smith"}
+          ],
+          "post_dislike_counts": 1,
+          "post_dislike_user_details": [
+            {"post_dislike_user_id": "QrStUv345678WxYz", "post_dislike_user_name": "Alex Jones"}
+          ],
+          "post_comments_details": {
+            "post_comment_counts": 1,
+            "post_comment_details": {
+              "post_comment": [
+                {
+                  "post_comment_content": "An illustrative fictional comment.",
+                  "post_comment_user_name": "John Smith",
+                  "post_comment_like_counts": 1,
+                  "post_comment_like_user_details": [
+                    {"post_comment_like_user_id": "AbCdEf123456GhIj", "post_comment_like_user_name": "Jane Doe"}
+                  ],
+                  "post_comment_dislike_counts": 1,
+                  "post_comment_dislike_user_details": [
+                    {"post_comment_dislike_user_id": "QrStUv345678WxYz", "post_comment_dislike_user_name": "Alex Jones"}
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+#### Account/profile section
+
+`user_profile_details` has **fourteen fields: thirteen strings and one Boolean**. The query inner-joins `users` and `profiles`; a stored account without a matching profile takes the unmatched-profile branch.
+
+| Field | Source and fallback |
+| --- | --- |
+| `user_id` | `users.user_id`; `'Unknown'` when no joined profile is found |
+| `user_email` | `users.user_email`; empty/SQL `NULL` or no match becomes `'default@default.com'` |
+| `user_is_verified` | JSON Boolean: `str(value).lower() == 'true'`; SQL `NULL` or no match becomes `false` |
+| `user_account_status` | Stored status; empty/SQL `NULL` or no match becomes `'active'`; no status filtering |
+| `user_first_name` | Stored first name; empty/SQL `NULL` or no match becomes `'Unknown'` |
+| `user_last_name` | Stored last name with the same fallback; stored capitalization is preserved |
+| `user_name` | SQLite's generated username with the same `'Unknown'` fallback |
+| `user_birth_date` | SQLite's generated `DD-Mon-YYYY` string; empty/SQL `NULL` or no match becomes `'01-Jan-1900'` |
+| `user_address` | Stored address or `'Unknown'` |
+| `user_country` | Stored country name or `'Unknown'` |
+| `user_country_code` | Stored country alpha-3 code or `'Unknown'`; not compact profile's `country_code` |
+| `user_city` | Stored subdivision name or `'Unknown'`; not necessarily a city |
+| `user_city_code` | Stored subdivision code or `'Unknown'`; not compact profile's `city_code` |
+| `user_bio` | Stored bio or `'Unknown'` |
+
+The verification conversion does not trim whitespace and does not convert arbitrary truthy values to `true`. This endpoint does **not** return the password hash, individual birth-day/month/year columns, or timestamps. Country/subdivision/address values remain independently generated, not geographically validated.
+
+#### Follow section
+
+| Field in `user_follow_details` | Meaning |
+| --- | --- |
+| `following_count` | Number of follow rows where this user is `follower_user_id`: accounts they follow |
+| `following_user_details` | List of `following_user_id` and `following_user_name` objects for those accounts |
+| `followed_count` | Number of follow rows where this user is `following_user_id`: their followers |
+| `followed_user_details` | List of `followed_user_id` and `followed_user_name` objects for those followers |
+
+These **singular** `following_count`/`followed_count` keys differ from `/api/profile`'s `following_counts`/`followed_counts`. Both ends of `follows` are left-joined to profiles, so missing related profiles still produce identities with `'Unknown Unknown'` display names. Each display name title-cases first and last names independently and joins them with one space. A manually inserted self-follow contributes to both directions. For a matching account/profile, each count equals the corresponding list length; the unmatched branch is an exception described below.
+
+#### Authored-post and comment sections
+
+`user_posts_details` contains integer **`post_counts`** and list **`user_post_details`**. It includes all posts whose stored `user_id` matches the requested ID, regardless of visibility or account status. These are the user's **authored posts**, not a list of posts they reacted to or comments they made elsewhere.
+
+Each `user_post_details` entry has exactly eight fields:
+
+| Field | Meaning |
+| --- | --- |
+| `post_title` | Stored title or `'Unknown'` |
+| `post_body` | Stored body or `'Unknown'` |
+| `post_visibility` | Stored visibility or `'Unknown'`; returned but not enforced |
+| `post_like_counts` | Count of distinct `likes.id` rows with status `'Like'` received by this post |
+| `post_like_user_details` | Matching-profile reacting users as `post_like_user_id`/`post_like_user_name` objects |
+| `post_dislike_counts` | Count of distinct `likes.id` rows with status `'Dislike'` received by this post |
+| `post_dislike_user_details` | Matching-profile reacting users as `post_dislike_user_id`/`post_dislike_user_name` objects |
+| `post_comments_details` | Object containing `post_comment_counts` and nested `post_comment_details` |
+
+The post query left-joins both reactions and comments and uses `COUNT(DISTINCT ...)` to avoid multiplying counts across the joins. **`post_comment_counts` counts distinct non-NULL `comments.comment_id` values**, not `comments.id` or all rows as `/api/userposts` does. On the current schema, comment IDs are required and unique, but older/inconsistent schemas can behave differently.
+
+The comment list is at **`user_details.user_posts_details.user_post_details[].post_comments_details.post_comment_details.post_comment`**. `post_comment_details` is an object, and its `post_comment` field is the list. Each comment has exactly six fields:
+
+| Comment field | Meaning |
+| --- | --- |
+| `post_comment_content` | Stored comment text or `'Unknown'` |
+| `post_comment_user_name` | Commenter first/last display name, title-cased as above; not their generated username |
+| `post_comment_like_counts` | Number of `comment_likes` rows for this comment with status `'Like'` |
+| `post_comment_like_user_details` | Matching-profile reacting users as `post_comment_like_user_id`/`post_comment_like_user_name` objects |
+| `post_comment_dislike_counts` | Number of `comment_likes` rows for this comment with status `'Dislike'` |
+| `post_comment_dislike_user_details` | Matching-profile reacting users as `post_comment_dislike_user_id`/`post_comment_dislike_user_name` objects |
+
+Comments require an inner join to commenter profiles; comments lacking a profile are omitted even though the post's `post_comment_counts` can include their IDs. Reaction **counts** include rows without reacting-user profiles, but reaction **identity lists** require profiles, so counts can exceed list lengths. A SQL `NULL` comment ID gets zero comment-reaction counts and empty reaction lists. The helper returns reacting-user IDs but omits **post IDs, comment IDs, and the comment author's ID**. Obtain post/comment IDs from SQLite.
+
+#### Requests, unmatched users, and query behavior
+
+| Request | Behavior with required schema present |
+| --- | --- |
+| `/api/fullprofile?userid=<existing-user-id>` | HTTP `200`, the three-section object under `user_details` |
+| `/api/fullprofile` or `/api/fullprofile?userid=` | HTTP `400` before calling the helper; same missing-`userid` message as `/api/profile` |
+| `/api/fullprofile?userid=<unmatched-id>` | HTTP `200`, default account/profile fields and normally empty follow/post lists; not HTTP `404` |
+| `/api/fullprofile?userid=abc` or `?userid=%20` | Nonempty values accepted without format checks or trimming |
+| `/api/fullprofile?user_id=<id>` | HTTP `400`; the HTTP parameter is exactly `userid` |
+| `/api/fullprofile?userid=<id>&records=0&fields=user_email` | Extra parameters ignored; no limit or field selection |
+
+For an unmatched ID with no associated follows/posts, `user_profile_details` contains the fallbacks in the table above, `user_follow_details` contains zero counts and empty lists, and `user_posts_details` contains `post_counts: 0` and `user_post_details: []`. **If no account/profile join matches, the helper suppresses all follow/post detail lists even when independently queried follow/post counts are nonzero.** It still executes the other queries first, so missing tables/query failures return HTTP `500` rather than that default object.
+
+On success, the helper opens and closes **seven separate connections** and runs five unconditional queries plus two conditional queries:
+
+1. Account/profile details from `users JOIN profiles`.
+2. Both follow directions with left-joined profile names.
+3. Authored posts with distinct positive/negative reaction and comment-ID counts.
+4. Profile-joined post-reaction user identities.
+5. Profile-joined comments on the authored posts.
+6. Batched comment-reaction counts, only when the joined comments have non-NULL IDs.
+7. Batched comment-reaction user identities, under the same condition; both conditional stages still open/close a connection when skipping their query.
+
+It always queries `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` (including `comment_id`), and queries `comment_likes` only when that nonempty comment-ID list exists. All lookup values are bound parameters. Each batch has one SQLite placeholder per comment ID and is not chunked. There is no shared snapshot across connections, cache, pagination, explicit ordering, authentication, or visibility policy. Any failed stage returns an error instead of partial details. Compared with the compact profile, this endpoint can produce substantially larger payloads and more expensive joins/list construction.
+
+Direct call with a separate sample database:
+
+```python
+from apiendpoint.getroute.fullprofileroute import full_profile_route_function
+
+result = full_profile_route_function(
+    database_file_path="database/sample_social_media.db",
+    user_id="AbCdEf123456GhIj",  # Replace with an ID from this database.
+)
+if result["status"] != "SUCCESS":
+    raise RuntimeError(result["message"])
+print(result["message"]["user_profile_details"])
+print(result["message"]["user_follow_details"])
+print(result["message"]["user_posts_details"])
+```
+
+Both arguments are required; use Python's `user_id`, not HTTP's `userid`, and `database_file_path`, not `dummy_database_file_path`. Direct calls do not enforce the HTTP missing/empty-ID check or write request logs. The saved [APIResponse/fullprofile.json](APIResponse/fullprofile.json) provides a larger illustrative response.
+
 ### HTTP errors and server settings
 
-Missing/empty `userid` on `/api/profile` or `/api/userposts` returns HTTP `400`:
+Missing/empty `userid` on `/api/profile`, `/api/fullprofile`, or `/api/userposts` returns HTTP `400`:
 
 ```json
 {
@@ -904,13 +1098,13 @@ Missing/empty `postid` on `/api/post` returns HTTP `400`:
 }
 ```
 
-All six handlers map helper `ERROR` results or caught route exceptions to HTTP `500` with `{"message": "<error text>"}`; an unexpected helper status produces `{"message": "Unknown Status"}` with HTTP `500`. Helper errors and caught exceptions print component/step diagnostics; explicit parameter-validation failures do not. Internal metadata is never included in these HTTP bodies. Unknown paths and unsupported methods use Flask's default responses, which are not necessarily JSON and bypass this logging code. No current route parses `records` or returns the old invalid-integer message.
+All seven handlers map helper `ERROR` results or caught route exceptions to HTTP `500` with `{"message": "<error text>"}`; an unexpected helper status produces `{"message": "Unknown Status"}` with HTTP `500`. Helper errors and caught exceptions print component/step diagnostics; explicit parameter-validation failures do not. Internal metadata is never included in these HTTP bodies. Unknown paths and unsupported methods use Flask's default responses, which are not necessarily JSON and bypass this logging code. No current route parses `records` or returns the old invalid-integer message.
 
 The development server uses `debug=True` and `use_reloader=False`. Restart after source changes; never expose its debugger to untrusted networks.
 
 ## Request logging
 
-`db_table_create()` creates `server_log` in `log/ServerLog.db` before the social-media tables. Each explicit response in the six handlers calls `write_server_log()` before returning, including HTTP `400` and `500` responses. Unmatched profile/post IDs and empty user-post result lists are logged as `200` when their queries succeed.
+`db_table_create()` creates `server_log` in `log/ServerLog.db` before the social-media tables. Each explicit response in the seven handlers calls `write_server_log()` before returning, including HTTP `400` and `500` responses. Unmatched profile/full-profile/post IDs and empty user-post result lists are logged as `200` when their queries succeed.
 
 ### Recorded metadata
 
@@ -1080,9 +1274,9 @@ lower(user_first_name || coalesce(user_last_name, ''))
 
 There is no separator or uniqueness constraint on usernames. SQLite formats `user_birth_date` with `printf('%02d-%s-%04d', ...)` and a fixed English `Jan`–`Dec` mapping, such as `15-Jun-1995`. Omit both generated columns from manual assignments; change their source name/date columns instead.
 
-Checks validate date components individually, not complete calendar dates: manual `31-Feb-1995` values can be stored. The generator handles month lengths/leap years, but the API neither returns nor validates birth dates. There is no stored `user_age` column.
+Checks validate date components individually, not complete calendar dates: manual `31-Feb-1995` values can be stored. The generator handles month lengths/leap years. `/api/fullprofile` returns stored formatted birth dates without validating them; `/api/profile` omits birth dates. There is no stored `user_age` column.
 
-Location codes are ordinary writable text, not generated columns or foreign keys. The schema validates neither ISO membership nor geographic consistency. The generator samples a country name/alpha-3 pair and independently samples a subdivision name/code pair from **all** `pycountry.subdivisions`. A subdivision may be a state/province/district, need not be a city, and need not belong to the generated country; addresses are also independent. `/api/profile` exposes the two codes, not the location names.
+Location codes are ordinary writable text, not generated columns or foreign keys. The schema validates neither ISO membership nor geographic consistency. The generator samples a country name/alpha-3 pair and independently samples a subdivision name/code pair from **all** `pycountry.subdivisions`. A subdivision may be a state/province/district, need not be a city, and need not belong to the generated country; addresses are also independent. `/api/profile` exposes the two codes, not the location names; `/api/fullprofile` exposes both names and codes.
 
 ### Directed relationships: `follows`
 
@@ -1134,7 +1328,7 @@ No unique user–post constraint exists, so one user can comment repeatedly on o
 | `user_id` | `TEXT` | Required, exactly 16 characters; references `profiles.user_id` |
 | `like_status` | `TEXT` | Required; exactly `'Like'` or `'Dislike'` |
 
-Like the other social-media tables, this table also has `id` and required `row_created_at`. `UNIQUE (comment_id, user_id)` permits at most one reaction per user–comment pair. Both foreign keys declare `ON DELETE CASCADE`, subject to the enforcement limitation above. `/api/post` queries this table for reaction counts on comments with matching commenter profiles; use SQLite for full rows and reacting-user IDs.
+Like the other social-media tables, this table also has `id` and required `row_created_at`. `UNIQUE (comment_id, user_id)` permits at most one reaction per user–comment pair. Both foreign keys declare `ON DELETE CASCADE`, subject to the enforcement limitation above. `/api/post` queries this table for reaction counts on comments with matching commenter profiles; `/api/fullprofile` also returns matching-profile reacting-user identities for comments on the requested user's posts. Use SQLite for full rows and comment IDs.
 
 ## Data-generation modules
 
@@ -1216,7 +1410,7 @@ comment_reaction_count = min(comment_likes_count, number_of_comments × number_o
 
 It loads existing `(comment_id, user_id)` pairs from `comment_likes`, rejects duplicate samples, assigns `'Like'`/`'Dislike'` independently, and commits once after inserting the capped number of new reactions. Its returned success message reports the newly inserted count. Users may react to their own comments; no account-status, post-visibility, or follow policy is applied. Matching profiles should exist because the user foreign key references `profiles`.
 
-The example/fallback inserts `min(100000, 10000 × 1000) = 100,000` comment reactions, or 1% of possible pairs. These are separate from the 100,000 post reactions and from profile and top-level post reaction counts; `/api/post` exposes them only in its nested comment counts. Zero/negative targets insert none when prerequisites exist. The helper uses **`database_file_path`**, not `dummy_database_file_path`.
+The example/fallback inserts `min(100000, 10000 × 1000) = 100,000` comment reactions, or 1% of possible pairs. These are separate from the 100,000 post reactions and from compact-profile and top-level post reaction counts. `/api/post` exposes nested comment-reaction counts; `/api/fullprofile` exposes nested comment-reaction counts and matching-profile reacting-user identities. Zero/negative targets insert none when prerequisites exist. The helper uses **`database_file_path`**, not `dummy_database_file_path`.
 
 **The same rerun warning as `post_likes()` applies:** its new-row cap does not subtract existing pairs. Requesting more new rows than remaining capacity causes indefinite duplicate rejection before commit. Prefer a fresh table, or explicitly calculate a reachable new-row target.
 
@@ -1244,7 +1438,7 @@ Schema/generator functions return four string-valued fields. API helpers use the
 | `status` | `'SUCCESS'` or `'ERROR'` |
 | `file_name` | Logical component identifier |
 | `step` | Numbered processing stage as a string |
-| `message` | Success/error text; successful health/dashboard/profile/user-posts/single-post dictionaries |
+| `message` | Success/error text; successful health/dashboard/profile/full-profile/user-posts/single-post dictionaries |
 
 Example schema result:
 
@@ -1268,7 +1462,7 @@ Example comment-generation failure:
 }
 ```
 
-These are ordinary Python result dictionaries, not serialized JSON or HTTP bodies. `app.py` maps successful home messages to `message`, health dictionaries to `system_info`, dashboard dictionaries to `records`, profile dictionaries to `user_details`, and single-post dictionaries to `post_details`. For user posts, it extracts `message["records"]` and returns that list under `user_post_details`, not `records`. Errors are message-only HTTP `500`; missing/empty `userid` or `postid` values on the corresponding routes are message-only HTTP `400`. Returned logging errors are ignored.
+These are ordinary Python result dictionaries, not serialized JSON or HTTP bodies. `app.py` maps successful home messages to `message`, health dictionaries to `system_info`, dashboard dictionaries to `records`, compact-profile and full-profile dictionaries to `user_details`, and single-post dictionaries to `post_details`. For user posts, it extracts `message["records"]` and returns that list under `user_post_details`, not `records`. Errors are message-only HTTP `500`; missing/empty `userid` or `postid` values on the corresponding routes are message-only HTTP `400`. Returned logging errors are ignored.
 
 ### Diagnostics
 
@@ -1278,13 +1472,15 @@ These are ordinary Python result dictionaries, not serialized JSON or HTTP bodie
 | `health_route_function()` | `Health-Route-Function` | `"3"` | `App:S6` |
 | `dashboard_route_function()` | `Dashboard-Route-Function` | `"6"` | `App:S7` |
 | `profile_route_function()` | `Profile-Route-Function` | `"7"` | `App:S8` |
-| `user_posts_route_function()` | `User-Posts-Route-Function` | `"5"` | `App:S9` |
-| `post_route_function()` | `Post-Route-Function` | `"7"` | `App:S10` |
+| `full_profile_route_function()` | `Full-Profile-Route-Function` | `"11"` | `App:S9` |
+| `user_posts_route_function()` | `User-Posts-Route-Function` | `"5"` | `App:S10` |
+| `post_route_function()` | `Post-Route-Function` | `"7"` | `App:S11` |
 
 - Home only returns success at step `"1"`.
 - Health: imports `"1"`, system information `"2"`.
 - Dashboard: imports `"1"`, path `"2"`, combined account/post counts `"3"`, country/subdivision grouping `"4"`, response construction `"5"`.
 - Profile: imports `"1"`, path `"2"`, names/bio/location-code query `"3"`, positive/negative post-reaction/comment/post counts `"4"`, following/followed counts `"5"`, response construction `"6"`.
+- Full profile: imports `"1"`, path `"2"`, account/profile details `"3"`, follow identities/counts `"4"`, authored posts/counts `"5"`, post-reaction identities `"6"`, joined comments `"7"`, conditional comment-reaction counts `"8"`, conditional comment-reaction identities `"9"`, response construction `"10"`.
 - User posts: imports `"1"`, path `"2"`, posts with reaction/comment counts `"3"`, response construction `"4"`.
 - Single post: imports `"1"`, path `"2"`, post/reaction-count query `"3"`, joined comment query including comment IDs `"4"`, conditional batched comment-reaction counts `"5"`, response construction `"6"`.
 - Logger: imports `"1"`, path/timestamp `"2"`, insertion `"3"`; component `Write-Server-Log`.
@@ -1293,7 +1489,7 @@ These are ordinary Python result dictionaries, not serialized JSON or HTTP bodie
 
 The generator prints returned errors as `ERROR - [<file_name>:<step>] - <message>` and caught script exceptions as `ERROR - [Create-Dummy-Records:S<n>] - <message>`. Its calls occupy `S6`–`S12` (comment reactions at `S12`), and final print is `S13`. It continues after errors, has no explicit failure exit, and does not restore deleted files. The two-file reset is not atomic.
 
-Application setup/start exceptions print `App:S<n>` and attempt exit status `1`; startup is `App:S11`. Query errors occur when routes are requested, not during startup. Functions catch errors at numbered stages, but error paths do not consistently close connections/roll back writes. Diagnostic stages are implementation details, not stable API guarantees.
+Application setup/start exceptions print `App:S<n>` and attempt exit status `1`; startup is `App:S12`. Query errors occur when routes are requested, not during startup. Functions catch errors at numbered stages, but error paths do not consistently close connections/roll back writes. Diagnostic stages are implementation details, not stable API guarantees.
 
 ## Inspecting and validating the databases
 
@@ -1454,7 +1650,7 @@ PY
 | `/health` returns HTTP `500` | Inspect `Health-Route-Function` diagnostics; check `psutil`, platform support, permissions, and access to memory/root-filesystem metrics. Temperature sensors are not queried. |
 | `/health` lacks `cpu_temp` | Expected: it returns nine host-information fields and no CPU-temperature reading. |
 | Health free values differ from OS available/free readings | The code uses `total - used` for both memory/storage, not available/free fields. Storage describes `/` only. |
-| `/database`, `/api/users`, or `/api/posts` returns HTTP `404` | These routes are not registered. Use `/dashboard` for account/post/location statistics, `/api/userposts?userid=<id>` for posts by a user, `/api/post?postid=<id>` for one post, and SQLite for account details or seven-table counts. |
+| `/database`, `/api/users`, or `/api/posts` returns HTTP `404` | These routes are not registered. Use `/dashboard` for account/post/location statistics, `/api/fullprofile?userid=<id>` for detailed account/follow/authored-content data, `/api/userposts?userid=<id>` for posts by a user, `/api/post?postid=<id>` for one post, and SQLite for seven-table counts. |
 | `/dashboard` omits follow/reaction/comment totals | Expected: its `records` contain only `user_counts`, `post_counts`, and `country_users`, with nested `city_users`. Use read-only SQLite checks for other tables. |
 | Country totals differ from the dashboard account total | Grouping counts profiles; top-level `user_counts` counts accounts independently. Check partial generation, missing profiles, or orphaned data. |
 | `/dashboard` returns HTTP `500` | Inspect `Dashboard-Route-Function`: step `"3"` queries users/posts together; `"4"` groups profiles by country/subdivision; `"5"` constructs the response. Check file/schema/permissions. |
@@ -1462,7 +1658,7 @@ PY
 | `/api/userposts` returns HTTP `400` | Supply exact `userid` with a nonempty value; there is no `records` validation. |
 | `/api/userposts` returns HTTP `500` | Step `"3"` queries posts/likes/comments; `"4"` builds the response. Those three tables must exist; users/profiles and `comments.comment_id` are not queried. |
 | `/api/userposts` is empty while posts exist | It filters by the stored author ID; that user may have no posts, or the ID may be from an older run. An unmatched author normally returns HTTP `200` with an empty list. |
-| `records` or `fields` has no effect | No current route implements limits or field selection. User-post results contain all matching posts with five fields under `user_post_details`; single-post results have five fields under `post_details`; profiles wrap eleven fields in `user_details`. |
+| `records` or `fields` has no effect | No current route implements limits or field selection. User-post results contain all matching posts with five fields under `user_post_details`; single-post results have five fields under `post_details`; compact profiles wrap eleven fields in `user_details`; full profiles wrap all three nested sections in `user_details`. |
 | User-post reaction counts differ from profile `like_counts`/`dislike_counts` | User-post counts measure reactions received by each post. Profile counts measure post reactions made by the user, split into positive and negative statuses. Neither counts comment reactions. |
 | `/api/post` returns HTTP `400` | Supply exact `postid` with a nonempty value; `post_id` is the Python argument, not the HTTP parameter. |
 | `/api/post` returns HTTP `200` with `'Unknown'` title/body | No post may match, or stored values may be empty/defaulted. Use a current `post_id`; unmatched IDs do not return HTTP `404`. |
@@ -1475,7 +1671,13 @@ PY
 | Profile counts do not match reactions/comments received | They count post reactions/comments made **by** the user; positive and negative reactions are separate. `following_counts` counts accounts they follow, not followers. |
 | Profile following/followed counts differ | `following_counts` counts rows where the user is the follower; `followed_counts` counts rows where they are the followed account. Both query `follows` directly without joining other profiles. |
 | `/api/profile` returns HTTP `500` | Step `"3"` needs users/profiles, bio, and code columns; `"4"` counts likes/comments/posts; `"5"` counts follows in both directions; `"6"` builds the response. The original six tables must exist; `comments.comment_id` is not queried. |
-| Direct post/profile/user-posts calls reject arguments | Use `database_file_path`; single-post calls require `post_id`, profile/user-posts calls require `user_id`. The old `records_limit` argument is not accepted. |
+| `/api/fullprofile` returns HTTP `400` | Supply exact `userid` with a nonempty value, just as for `/api/profile`. |
+| `/api/fullprofile` returns HTTP `200` with default profile fields and empty lists | No `users JOIN profiles` row may match. All other queries still run; follow/post counts can be nonzero while the unmatched branch suppresses their detail lists. |
+| `/api/fullprofile` returns HTTP `500` | Step `"3"` queries account/profile columns, `"4"` follows/profiles, `"5"` posts/likes/comments, `"6"` reaction profiles, `"7"` commenter profiles, and `"8"`/`"9"` conditionally query comment reactions. Check all current columns and SQLite's bound-parameter limit. |
+| Full-profile count and identity-list lengths differ | Reaction counts include rows without reacting-user profiles; identity lists require matching profiles. Comment counts use distinct non-NULL comment IDs, while listed comments require commenter profiles. The unmatched account/profile branch suppresses all detail lists. |
+| Full-profile keys differ from compact-profile/post keys | Expected: full-profile follows use singular `following_count`/`followed_count`, post counts use `post_like_counts`/`post_dislike_counts`, and the nested comment list is `post_comments_details.post_comment_details.post_comment`. |
+| Full profiles expose private posts and user identities | Expected current behavior, not an authorization guarantee. The route exposes account/follow/reaction identities and all authored posts without authentication or visibility filtering. |
+| Direct post/profile/full-profile/user-posts calls reject arguments | Use `database_file_path`; single-post calls require `post_id`, profile/full-profile/user-posts calls require `user_id`. The old `records_limit` argument is not accepted. |
 | Flask starts despite missing tables | Startup does not validate databases. Welcome/health can work while data routes fail and logging is ignored. |
 | `flask --app app run` cannot find an application | Flask is created only in the main block. Use `uv run --locked app.py`; no importable WSGI object is provided. |
 | Port 5000 is already in use | Stop the conflicting service or change the explicit port in `app.py`; there is no project port flag/environment setting. |
@@ -1500,7 +1702,7 @@ PY
 | Cannot insert into `user_name`/`user_birth_date` | They are generated columns. Omit them and supply source columns instead. |
 | Missing profile code/birth-date columns or old verification checks | `CREATE TABLE IF NOT EXISTS` is not migration. Use fresh paths or back up and migrate stored data/schema separately. |
 | `no such column: comment_id` | The old `comments` schema lacks the new unique ID column. Initialization does not add/backfill it; use a fresh separate database or back up and explicitly migrate existing comments and references. |
-| Comment reactions are absent from profile/user-post counts | Expected: only `/api/post` returns `comment_like_counts` and `comment_dislike_counts` per joined comment. Its post counts and all profile/user-post reaction counts use `likes`, not `comment_likes`. |
+| Comment reactions are absent from compact-profile/user-post counts | Expected: `/api/post` returns `comment_like_counts`/`comment_dislike_counts` per joined comment, and `/api/fullprofile` returns `post_comment_like_counts`/`post_comment_dislike_counts` plus reaction identities on authored-post comments. Post-reaction counts and all compact-profile/user-post reaction counts use `likes`, not `comment_likes`. |
 | Single-post comments have zero reaction counts | No matching `comment_likes` rows with the exact `Like`/`Dislike` statuses may exist; SQL `NULL` comment IDs also get zero counts. Check comment IDs and generation output through SQLite. |
 | `city_code` describes a state or conflicts with country | Expected independent subdivision sampling, not a city directory or coherent address. |
 | All four stored location fields are `'Unknown'` | All 100 location attempts failed/yielded empty or `'Unknown'` values; the generator uses a fallback, not a stage failure. |
@@ -1516,7 +1718,7 @@ PY
 ### Security and data handling
 
 - **Development data only:** fictional profiles and hashes of public user IDs are not production credentials.
-- **No authentication/authorization:** dashboard statistics, profile names/bios/codes/counts, and post/comment content and reaction counts are visible to callers. Suspended/deleted accounts and private/followers-only posts are not filtered.
+- **No authentication/authorization:** dashboard statistics, compact-profile summaries, full-profile account emails/birth dates/addresses/statuses/user IDs, follow/reaction identities, and post/comment content are visible to callers. Suspended/deleted accounts and private/followers-only posts are not filtered. Full-profile verification/status fields are returned metadata, not access controls.
 - **Host information is exposed:** `/health` reveals OS, architecture, logical CPU count, memory, and storage data without authentication.
 - **Sensitive logs:** headers/parameters/IPs are plaintext and unredacted, potentially including tokens/cookies. Keep secrets out of requests and manage access/retention.
 - **Development server only:** debug mode and binding to all interfaces are unsafe for untrusted/production exposure.
@@ -1531,8 +1733,9 @@ PY
 - **Follow overhead:** each attempt rebuilds a non-self candidate list proportional to user count; duplicates do not guarantee an exact target.
 - **Comment/post volume:** one insert per requested row, plus multi-paragraph Faker generation for posts; generation is not streamed in bounded memory.
 - **Location overhead:** up to 100 attempts per profile, repeatedly rebuilding the full subdivision list after successful country lookups, without geographic filtering.
-- **On-demand queries:** dashboard uses two independent connections, profile three, user-post lookup one, and single-post lookup one or two depending on joined comment IDs. There is no cache or explicit shared read transaction spanning separate SELECTs. Country/subdivision grouping and user activity/follow counts can scan large tables; there are no dedicated indexes on `likes.user_id` or `comments.user_id`.
+- **On-demand queries:** dashboard uses two independent connections, compact profile three, full profile seven, user-post lookup one, and single-post lookup one or two depending on joined comment IDs. There is no cache or explicit shared read transaction spanning separate SELECTs. Country/subdivision grouping and user activity/follow counts can scan large tables; there are no dedicated indexes on `likes.user_id` or `comments.user_id`.
 - **Payloads are uncapped:** user-post lookup returns every post by the supplied author; single-post lookup returns every comment with a matching commenter profile, including comment-reaction counts. There is no pagination, explicit ordering, or field selection. User-post lookup runs three correlated count subqueries per post; single-post lookup runs two post-reaction count subqueries, a comment query, and an optional batched comment-reaction query. The batch uses one SQLite parameter per comment ID and is not chunked, so large lists can exceed the connection's variable limit. Profile returns a fixed eleven-field object without ID lists.
+- **Full-profile expansion:** all authored posts, joined comments, and reacting-user identity lists are returned together. The post-count query joins reactions and comments before distinct aggregation, which can create large intermediate results; Python repeatedly filters fetched reaction/comment lists for individual posts/comments. Both comment-reaction batches use one parameter per joined non-NULL comment ID without chunking. Use compact-profile/user-post/single-post routes when their smaller response contracts meet your needs.
 - **Health is collected on demand:** every request queries host metrics, without temperature-sensor calls.
 - **Synchronous logging adds latency/storage:** each handled response waits for a separate insert/commit attempt. Failed writes can retain locks or wait for SQLite's lock timeout; returned errors are ignored, so this is not a durable audit trail.
 - **No reproducible seed interface:** `secrets`, Faker content, timestamps, and random salts vary; seeding Faker alone cannot reproduce a full dataset.
@@ -1548,13 +1751,14 @@ The repository currently has no automated test suite or configured CI workflow. 
 4. Call `user_posts_route_function(database_file_path=..., user_id=...)`; compare `message["records"]` with that user's post titles/bodies and separate positive/negative reaction and comment counts. Each record must have exactly five fields and no IDs. With the sample dataset, lists across all five users contain three posts in total; an individual user may have none.
 5. Call `post_route_function(database_file_path=..., post_id=...)`; compare its **five exact keys**, positive/negative post counts, and joined `post_comments` with SQL. Each comment has four fields, including separate reaction counts from `comment_likes`. Check an unmatched ID's placeholders and an empty string; only the HTTP route rejects an empty ID. The HTTP response wraps the helper's `message` in `post_details`.
 6. Call `profile_route_function(database_file_path=..., user_id=...)`; compare its **eleven exact keys**, five strings (including bio), and six counts with SQL. Check positive/negative post reactions, both follow directions, and an unmatched ID/empty string; only the HTTP route rejects an empty ID. Its helper `message` is unwrapped; the HTTP response wraps it in `user_details`.
-7. Call `home_route_function()` for the welcome string and `health_route_function()` for nine host-information fields without `cpu_temp`. Check memory/storage differences against their total/used values.
-8. Write illustrative logs using the sample log path, check the logger returns `None`, decode headers, and compare body-byte size.
-9. Inspect all 8 unique comment IDs and 12 comment reactions in the sample dataset. Confirm no duplicate `(comment_id, user_id)` pairs, valid statuses, and matching referenced comments/profiles. Post/profile/user-post reaction counts must remain based on `likes`; only single-post comments use `comment_likes`.
+7. Call `full_profile_route_function(database_file_path=..., user_id=...)`; verify all three sections, fourteen account/profile fields (including Boolean verification), both follow counts/identity lists, eight fields per post, and six fields per comment. Compare post-reaction counts with `likes`, distinct post-comment counts with `comments.comment_id`, and comment-reaction counts/identities with `comment_likes` and profiles. Check current/unmatched/empty IDs and remember that post/comment IDs are omitted. Its HTTP response wraps `message` in `user_details`, not `user_profile_details` alone.
+8. Call `home_route_function()` for the welcome string and `health_route_function()` for nine host-information fields without `cpu_temp`. Check memory/storage differences against their total/used values.
+9. Write illustrative logs using the sample log path, check the logger returns `None`, decode headers, and compare body-byte size.
+10. Inspect all 8 unique comment IDs and 12 comment reactions in the sample dataset. Confirm no duplicate `(comment_id, user_id)` pairs, valid statuses, and matching referenced comments/profiles. Post/compact-profile/user-post reaction counts must remain based on `likes`; single-post and full-profile comments use `comment_likes`.
 
-Direct API helpers do not log requests; `app.py` handlers do. For HTTP checks against the validated application databases, verify all six success shapes; missing/empty/unmatched `userid` and `postid`; ignored extra query parameters (including `records=abc`); and corresponding log rows. Removed routes, including `/api/posts`, should return `404`, not a record list.
+Direct API helpers do not log requests; `app.py` handlers do. For HTTP checks against the validated application databases, verify all seven success shapes; missing/empty/unmatched `userid` and `postid`; ignored extra query parameters (including `records=abc`); and corresponding log rows. Full-profile HTTP checks must cover its three nested sections, Boolean verification, and follow/post/comment reaction identities. Removed routes, including `/api/posts`, should return `404`, not a record list.
 
-Use `PRAGMA table_xinfo(profiles)` for generated columns and codes, `PRAGMA table_info(users)` for verification text/defaults, and `PRAGMA table_info(comments)`/`PRAGMA table_info(comment_likes)` for comment IDs/reactions. Small random samples need not include every account/reaction status. Compare returned post/comment collections without assuming order; no order is guaranteed. No API response contains activity ID lists. Do not require country and subdivision codes to agree geographically. Schema defaults apply to omitted columns, not explicit empty strings/SQL `NULL`; generator/API fallbacks are separate behaviors.
+Use `PRAGMA table_xinfo(profiles)` for generated columns and codes, `PRAGMA table_info(users)` for verification text/defaults, and `PRAGMA table_info(comments)`/`PRAGMA table_info(comment_likes)` for comment IDs/reactions. Small random samples need not include every account/reaction status. Compare returned post/comment/follow/reaction collections without assuming order; no order is guaranteed. Compact-profile/user-post/single-post responses omit identity lists; full profiles include followed/following/reacting-user identities but still omit post/comment IDs. Do not require country and subdivision codes to agree geographically. Schema defaults apply to omitted columns, not explicit empty strings/SQL `NULL`; generator/API fallbacks are separate behaviors.
 
 This README documents the existing implementation and its limitations; its examples do not add migration, access control, validation, or failure-handling features.
 
