@@ -171,6 +171,7 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
         comments_table_create_db_connection.execute('''
             CREATE TABLE IF NOT EXISTS comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                comment_id TEXT NOT NULL UNIQUE CHECK (length(comment_id) = 16),
                 post_id TEXT NOT NULL CHECK (length(post_id) = 16),
                 user_id TEXT NOT NULL CHECK (length(user_id) = 16),
                 comment_content TEXT NOT NULL,
@@ -184,5 +185,25 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '9', 'message' : str(error)}
 
-    # Return Success:S10
-    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '10', 'message' : 'Tables Created Successfully'}
+    # Create "comment_likes" Table:S10
+    try:
+        comment_likes_table_create_db_connection = sqlite3.connect(dummy_database_file_path_object)
+        comment_likes_table_create_db_connection.execute('''
+            CREATE TABLE IF NOT EXISTS comment_likes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                comment_id TEXT NOT NULL CHECK (length(comment_id) = 16),
+                user_id TEXT NOT NULL CHECK (length(user_id) = 16),
+                like_status TEXT NOT NULL CHECK (like_status IN ('Like', 'Dislike')),
+                row_created_at TEXT NOT NULL,
+                UNIQUE (comment_id, user_id),
+                FOREIGN KEY (comment_id) REFERENCES comments(comment_id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES profiles(user_id) ON DELETE CASCADE
+            )
+        ''')
+        comment_likes_table_create_db_connection.commit()
+        comment_likes_table_create_db_connection.close()
+    except Exception as error:
+        return {'status' : 'ERROR', 'file_name' : 'DB-Table-Create', 'step' : '10', 'message' : str(error)}
+
+    # Return Success:S11
+    return {'status' : 'SUCCESS', 'file_name' : 'DB-Table-Create', 'step' : '11', 'message' : 'Tables Created Successfully'}

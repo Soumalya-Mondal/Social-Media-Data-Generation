@@ -8,6 +8,7 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
         from faker import Faker
         import sqlite3
         import secrets
+        import string
         import gc
     except Exception as error:
         return {'status' : 'ERROR', 'file_name' : 'Comments-Generator', 'step' : '1', 'message' : str(error)}
@@ -53,14 +54,21 @@ def comments_generator(dummy_database_file_path: str, comment_count: int) -> dic
         comments_generator_db_connection = sqlite3.connect(dummy_database_file_path_object)
         comments_generator_db_cursor = comments_generator_db_connection.cursor()
         for _ in range(comment_count):
+            while True:
+                generated_comment_id = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
+                comments_generator_db_cursor.execute('SELECT 1 FROM comments WHERE comment_id = ?', (generated_comment_id,))
+                if comments_generator_db_cursor.fetchone() is None:
+                    break
             comments_generator_db_cursor.execute('''
                 INSERT INTO comments (
+                    comment_id,
                     post_id,
                     user_id,
                     comment_content,
                     row_created_at
-                ) VALUES (?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?)
             ''', (
+                generated_comment_id,
                 secrets.choice(post_id_list),
                 secrets.choice(user_id_list),
                 faker_object.text(max_nb_chars = 300),

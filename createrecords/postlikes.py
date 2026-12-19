@@ -1,5 +1,5 @@
 # Define "post_likes" Function
-def post_likes(dummy_database_file_path: str, likes_count: int) -> dict[str, str]:
+def post_likes(dummy_database_file_path: str, post_likes_count: int) -> dict[str, str]:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -45,9 +45,10 @@ def post_likes(dummy_database_file_path: str, likes_count: int) -> dict[str, str
     try:
         post_likes_insert_db_connection = sqlite3.connect(dummy_database_file_path_object)
         post_likes_insert_db_cursor = post_likes_insert_db_connection.cursor()
+        existing_like_rows = post_likes_insert_db_cursor.execute('SELECT post_id, user_id FROM likes').fetchall()
+        used_like_pair_set = set(existing_like_rows)
         inserted_like_count = 0
-        used_like_pair_set = set()
-        while inserted_like_count < min(likes_count, len(post_id_list) * len(user_id_list)):
+        while inserted_like_count < min(post_likes_count, len(post_id_list) * len(user_id_list)):
             selected_like_pair = (secrets.choice(post_id_list), secrets.choice(user_id_list))
             if selected_like_pair in used_like_pair_set:
                 continue

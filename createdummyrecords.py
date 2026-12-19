@@ -18,6 +18,7 @@ if __name__ == '__main__':
         from createrecords.postsgenerator import posts_generator
         from createrecords.postlikes import post_likes
         from createrecords.commentsgenerator import comments_generator
+        from createrecords.commentlikesgeneration import comment_likes_generator
     except Exception as error:
         print(f'ERROR - [Create-Dummy-Records:S2] - {str(error)}')
 
@@ -39,7 +40,8 @@ if __name__ == '__main__':
         FOLLOWERS_COUNT = int(os.getenv('FOLLOWERS_COUNT', '500'))
         POSTS_COUNT = int(os.getenv('POSTS_COUNT', '20000'))
         COMMENTS_COUNT = int(os.getenv('COMMENTS_COUNT', '10000'))
-        LIKES_COUNT = int(os.getenv('LIKES_COUNT', '100000'))
+        POST_LIKES_COUNT = int(os.getenv('POST_LIKES_COUNT', '100000'))
+        COMMENT_LIKES_COUNT = int(os.getenv('COMMENT_LIKES_COUNT', '100000'))
     except Exception as error:
         print(f'ERROR - [Create-Dummy-Records:S4] - {str(error)}')
 
@@ -96,7 +98,7 @@ if __name__ == '__main__':
 
     # Calling "post_likes" Function:S10
     try:
-        post_likes_backend_response = post_likes(dummy_database_file_path = str(dummy_database_file_path), likes_count = int(LIKES_COUNT))
+        post_likes_backend_response = post_likes(dummy_database_file_path = str(dummy_database_file_path), post_likes_count = int(POST_LIKES_COUNT))
         if post_likes_backend_response['status'] == 'ERROR':
             print(f"ERROR - [{post_likes_backend_response['file_name']}:{post_likes_backend_response['step']}] - {post_likes_backend_response['message']}")
         elif post_likes_backend_response['status'] == 'SUCCESS':
@@ -114,5 +116,15 @@ if __name__ == '__main__':
     except Exception as error:
         print(f'ERROR - [Create-Dummy-Records:S11] - {str(error)}')
 
-    # Final Success:S12
+    # Calling "comment_likes_generator" Function:S12
+    try:
+        comment_likes_generator_backend_response = comment_likes_generator(database_file_path = str(dummy_database_file_path), comment_likes_count = int(COMMENT_LIKES_COUNT))
+        if comment_likes_generator_backend_response['status'] == 'ERROR':
+            print(f"ERROR - [{comment_likes_generator_backend_response['file_name']}:{comment_likes_generator_backend_response['step']}] - {comment_likes_generator_backend_response['message']}")
+        elif comment_likes_generator_backend_response['status'] == 'SUCCESS':
+            print(f"SUCCESS - {comment_likes_generator_backend_response['message']}")
+    except Exception as error:
+        print(f'ERROR - [Create-Dummy-Records:S12] - {str(error)}')
+
+    # Final Success:S13
     print('SUCCESS - Dummy Records Created Successfully')
