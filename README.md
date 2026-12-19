@@ -2,7 +2,7 @@
 
 **A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and querying them as JSON.**
 
-The project generates fictional accounts, profiles, directed follows, posts, positive/negative reactions, and comments in SQLite. A standalone generator prepares the databases, and a separate Flask application serves a welcome message, host health information, country/subdivision dashboard statistics, user profile counts, posts by a user, and individual posts with reactions and comments. Requests handled by the application are logged to a second SQLite database.
+The project generates fictional accounts, profiles, directed follows, posts, comments, and positive/negative reactions to both posts and comments in SQLite. A standalone generator prepares the databases, and a separate Flask application serves a welcome message, host health information, country/subdivision dashboard statistics, user profile counts and ID lists, posts by a user, and individual posts with reactions and comments. Requests handled by the application are logged to a second SQLite database.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
@@ -34,8 +34,8 @@ The project generates fictional accounts, profiles, directed follows, posts, pos
 
 The codebase has four responsibilities:
 
-1. **Schema initialization:** create six social-media tables and a separate `server_log` table.
-2. **Synthetic generation:** populate accounts/profiles, follows, posts with authors and visibility, reactions, and comments.
+1. **Schema initialization:** create seven social-media tables and a separate `server_log` table.
+2. **Synthetic generation:** populate accounts/profiles, follows, posts with authors and visibility, post reactions, comments with IDs, and comment reactions.
 3. **HTTP responses:** query existing data and host information through six GET routes.
 4. **Request logging:** store request metadata, serialized headers, response status, and response-body byte counts.
 
@@ -46,13 +46,13 @@ The codebase has four responsibilities:
 | `GET` | `/` | `{"message": "Welcome To Social Media Data Generation API"}` |
 | `GET` | `/health` | `{"system_info": {...}}` with host OS, architecture, CPU, memory, and storage information |
 | `GET` | `/dashboard` | `{"records": {"users_count": ..., "posts_count": ..., "country_users": [...]}}` with nested `cities_users` per country |
-| `GET` | `/api/profile?userid=<user-id>` | A top-level eight-field object with names, country/subdivision codes, and post/reaction/comment/following counts |
-| `GET` | `/api/userposts?userid=<user-id>` | `{"records": [...]}` with all posts by that user, post IDs/titles/bodies, and separate like/dislike/comment counts |
-| `GET` | `/api/post?postid=<post-id>` | A top-level five-field object with title/body, separate like/dislike counts, and `post_comments` |
+| `GET` | `/api/profile?userid=<user-id>` | `{"records": {...}}` with a fourteen-field profile object: names, location codes, activity counts, and associated ID lists |
+| `GET` | `/api/userposts?userid=<user-id>` | `{"records": [...]}` with all posts by that user; each nine-field record includes content, counts, reacting-user IDs, and comment IDs |
+| `GET` | `/api/post?postid=<post-id>` | A top-level seven-field object with title/body, separate like/dislike counts and user-ID lists, and `post_comments` |
 
-**Changes from the older README/API:** `/` returns only the welcome message; host information is served by `/health`. `/dashboard` returns account/post totals and profile counts grouped by country and subdivision codes, not six-table counts. `/database`, `/api/users`, and `/api/posts` are not registered; requests to those paths return Flask's default HTTP `404`. The old `records` limit and `records_limit` helper argument are gone. Use [Posts by a user](#posts-by-a-user) and [Single-post lookup](#single-post-lookup) instead. The profile response contains no authored-post or followed-user lists: it returns the exact eight fields documented in [Profile lookup](#profile-lookup). There are no legacy route or import aliases.
+**Changes from the older README/API:** generation now uses `POST_LIKES_COUNT` and `COMMENT_LIKES_COUNT`; the old `LIKES_COUNT` environment variable is ignored, and `post_likes()` requires `post_likes_count`. Comments have unique `comment_id` values and a new `comment_likes` table. Profile responses now wrap fourteen fields in `records`, including separate positive/negative post-reaction counts and ID lists. User-post records have nine fields, and single-post responses have seven. These endpoints use `like_counts`, `dislike_counts`, and (where applicable) `comment_counts`; profiles use `post_counts`, while dashboard still uses `posts_count`. `/` is welcome-only and `/health` reports host information. `/database`, `/api/users`, and `/api/posts` are not registered; they return Flask's default HTTP `404`. No route implements the old `records` limit or field selection, and there are no legacy route or import aliases. See the endpoint sections for exact current shapes.
 
-Account emails, generated usernames, birth dates, addresses, bios, and full follow/reaction/comment rows remain available through SQLite, not dedicated HTTP endpoints. `/api/post` exposes comment text and commenter display names, not full comment rows. Both `user_country_code` and `user_city_code` are exposed by `/api/profile` as `country_code` and `city_code`, and `/dashboard` includes both codes in its nested grouping.
+Account emails, generated usernames, birth dates, addresses, bios, and full follow/reaction/comment rows remain available through SQLite, not dedicated HTTP endpoints. `/api/post` exposes comment text and commenter display names, not full comment rows or comment IDs. `/api/profile` and `/api/userposts` expose comment IDs, but no HTTP endpoint queries `comment_likes` or returns comment-reaction counts. Both `user_country_code` and `user_city_code` are exposed by `/api/profile` as `country_code` and `city_code`, and `/dashboard` includes both codes in its nested grouping.
 
 ### Generation pipeline
 
@@ -60,14 +60,15 @@ Account emails, generated usernames, birth dates, addresses, bios, and full foll
 
 | Stage | Function | Behavior |
 | --- | --- | --- |
-| 1. Initialize schemas | `db_table_create()` | Create `server_log`, then `users`, `profiles`, `follows`, `posts`, `likes`, and `comments` |
+| 1. Initialize schemas | `db_table_create()` | Create `server_log`, then `users`, `profiles`, `follows`, `posts`, `likes`, `comments`, and `comment_likes` |
 | 2. Accounts and profiles | `users_generator()` | Insert credentials, then profiles for all account IDs; SQLite derives usernames and formatted birth dates |
 | 3. Follows | `followers_generation()` | Attempt random directed pairs; skip self-follows and duplicate samples within the call |
 | 4. Posts | `posts_generator()` | Insert titles, multi-paragraph bodies, authors in `posts.user_id`, visibility, and timestamps |
-| 5. Reactions | `post_likes()` | Insert unique user–post pairs until the configured target or all possible pairs are reached; each is a `Like` or `Dislike` |
-| 6. Comments | `comments_generator()` | Insert independently sampled user–post comments; repeated pairs are allowed |
+| 5. Post reactions | `post_likes()` | On a fresh table, insert up to the capped target of unique user–post pairs; each is a `Like` or `Dislike` |
+| 6. Comments | `comments_generator()` | Generate unique comment IDs and independently sampled user–post comments; repeated pairs are allowed |
+| 7. Comment reactions | `comment_likes_generator()` | On a fresh table, insert up to the capped target of unique user–comment pairs; each is a `Like` or `Dislike` |
 
-With positive user/post counts, non-negative remaining counts, and a successful fresh run:
+With positive user/post/comment counts, non-negative remaining counts, and a successful fresh run:
 
 | Table | Expected row count |
 | --- | --- |
@@ -75,8 +76,9 @@ With positive user/post counts, non-negative remaining counts, and a successful 
 | `profiles` | `USERS_COUNT` |
 | `follows` | Actual unique samples; at most `min(FOLLOWERS_COUNT, USERS_COUNT × (USERS_COUNT - 1))` |
 | `posts` | `POSTS_COUNT` |
-| `likes` | `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` |
+| `likes` | `min(POST_LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` |
 | `comments` | `COMMENTS_COUNT` |
+| `comment_likes` | `min(COMMENT_LIKES_COUNT, USERS_COUNT × COMMENTS_COUNT)` |
 
 Generation initializes but does not populate `server_log`; handled application requests append logs afterward.
 
@@ -88,13 +90,14 @@ Generation initializes but does not populate `server_log`; handled application r
 flowchart TD
     A[Run createdummyrecords.py from repository root] --> B[Resolve paths, load .env, parse counts]
     B --> C[Attempt deletion of both database files]
-    C --> D[Create log schema and six social-media tables]
+    C --> D[Create log schema and seven social-media tables]
     D --> E[Generate accounts and profiles]
     E --> F[Generate follows]
     F --> G[Generate posts]
-    G --> H[Generate reactions]
-    H --> I[Generate comments]
-    I --> J[Print unconditional final success line and exit]
+    G --> H[Generate post reactions]
+    H --> I[Generate comments with unique IDs]
+    I --> N[Generate comment reactions]
+    N --> J[Print unconditional final success line and exit]
     J -. Inspect all output and validate databases .-> K[Separately run app.py]
     K --> L[Serve welcome, health, dashboard, profile, user-posts, and single-post routes]
     L --> M[Attempt synchronous request logging]
@@ -114,17 +117,18 @@ Social-Media-Data-Generation/
 │       ├── homeroute.py             # Welcome message for GET /
 │       ├── healthroute.py           # Host information for GET /health
 │       ├── dashboardroute.py        # Account/post totals and country/subdivision grouping
-│       ├── profileroute.py          # Names, location codes, and activity counts
-│       ├── userpostsroute.py        # All posts by a user with reaction/comment counts
-│       └── postroute.py             # One post with reactions and commenter display names
+│       ├── profileroute.py          # Names, location codes, activity counts, and ID lists
+│       ├── userpostsroute.py        # User's posts with counts, reacting-user IDs, and comment IDs
+│       └── postroute.py             # One post with reaction counts/IDs and commenter display names
 ├── createdummyrecords.py           # Destructive reset and generation entry point
 ├── createrecords/
 │   ├── dbtablecreate.py             # Social-media and request-log schemas
 │   ├── usersgenerator.py            # Accounts and profiles
 │   ├── followersgeneration.py       # Directed follow pairs
 │   ├── postsgenerator.py            # Posts, authorship, and visibility
-│   ├── postlikes.py                 # Unique Like/Dislike reactions
-│   └── commentsgenerator.py         # Randomly assigned comments
+│   ├── postlikes.py                 # Unique Like/Dislike post reactions
+│   ├── commentsgenerator.py         # Randomly assigned comments with unique IDs
+│   └── commentlikesgeneration.py    # Unique Like/Dislike comment reactions
 ├── database/
 │   └── DummySocialMedia.db          # Runtime-generated; ignored by Git
 ├── log/
@@ -151,19 +155,20 @@ The support directories have no `__init__.py` files and are imported as namespac
 | `createrecords.usersgenerator` | `users_generator(dummy_database_file_path: str, user_count: int)` | Insert accounts, then profiles for all account IDs |
 | `createrecords.followersgeneration` | `followers_generation(dummy_database_file_path: str, followers_count: int)` | Attempt random non-self follow pairs |
 | `createrecords.postsgenerator` | `posts_generator(dummy_database_file_path: str, post_count: int)` | Insert posts with authors and visibility |
-| `createrecords.postlikes` | `post_likes(dummy_database_file_path: str, likes_count: int)` | Insert a capped target of unique reactions |
-| `createrecords.commentsgenerator` | `comments_generator(dummy_database_file_path: str, comment_count: int)` | Insert randomly assigned comments |
+| `createrecords.postlikes` | `post_likes(dummy_database_file_path: str, post_likes_count: int)` | Insert a capped target of new unique post reactions |
+| `createrecords.commentsgenerator` | `comments_generator(dummy_database_file_path: str, comment_count: int)` | Insert randomly assigned comments with unique IDs |
+| `createrecords.commentlikesgeneration` | `comment_likes_generator(database_file_path: str, comment_likes_count: int)` | Insert a capped target of new unique comment reactions |
 | `apiendpoint.getroute.homeroute` | `home_route_function()` | Return the welcome message and internal metadata |
 | `apiendpoint.getroute.healthroute` | `health_route_function()` | Return a host-information dictionary in `message` |
 | `apiendpoint.getroute.dashboardroute` | `dashboard_route_function(dummy_database_file_path: str)` | Return account/post totals and nested country/subdivision profile counts |
-| `apiendpoint.getroute.profileroute` | `profile_route_function(database_file_path: str, user_id: str)` | Return the eight-field profile/count dictionary |
-| `apiendpoint.getroute.userpostsroute` | `user_posts_route_function(database_file_path: str, user_id: str)` | Return a dictionary containing all posts by the user under `records` |
-| `apiendpoint.getroute.postroute` | `post_route_function(database_file_path: str, post_id: str)` | Return a five-field post dictionary with reaction counts and comments |
+| `apiendpoint.getroute.profileroute` | `profile_route_function(database_file_path: str, user_id: str)` | Return fourteen profile fields with activity counts and ID lists |
+| `apiendpoint.getroute.userpostsroute` | `user_posts_route_function(database_file_path: str, user_id: str)` | Return all posts by the user under `records`, with nine fields per post |
+| `apiendpoint.getroute.postroute` | `post_route_function(database_file_path: str, post_id: str)` | Return seven post fields with reaction counts/IDs and comments |
 | `log.writeserverlog` | `write_server_log(log_database_file_path: str, request_method: str, request_http_headers: str, request_path: str, request_parameter: str, response_status_code: int, response_http_headers: str, response_size_in_bytes: int, client_ip: str)` | Append a request log; all nine arguments are required |
 
 Schema/generator functions return four-field `dict[str, str]` results. API helpers return the same metadata keys, with a string or dictionary in a successful `message`; the user-posts helper's dictionary contains a `records` list. The logger returns `None` on success or an error dictionary on failure. See [Response contract](#response-contract-and-error-handling).
 
-Executing any of the 13 support modules directly only defines its function. `createdummyrecords.py` and `app.py` run their workflows only inside `if __name__ == '__main__'`. There is no importable `create_dummy_records()` pipeline function. The Flask object and routes are also created inside the main block, so `app.py` is not an importable Flask CLI/WSGI application or application factory.
+Executing any of the 14 support modules directly only defines its function. `createdummyrecords.py` and `app.py` run their workflows only inside `if __name__ == '__main__'`. There is no importable `create_dummy_records()` pipeline function. The Flask object and routes are also created inside the main block, so `app.py` is not an importable Flask CLI/WSGI application or application factory.
 
 ## Requirements and technology stack
 
@@ -231,21 +236,22 @@ PY
 cp .env.example .env
 ```
 
-The example and all five script fallbacks use:
+The example and all six script fallbacks use:
 
 ```dotenv
 USERS_COUNT=1000
 FOLLOWERS_COUNT=500
 POSTS_COUNT=20000
-LIKES_COUNT=100000
+POST_LIKES_COUNT=100000
 COMMENTS_COUNT=10000
+COMMENT_LIKES_COUNT=100000
 ```
 
 Spaces around `=` in `.env.example` are accepted by `python-dotenv`. Existing process environment variables override `.env`; existing `.env` values are not rewritten when defaults change. A missing `.env` still selects these fallbacks unless process values override them—it does **not** select a smaller trial dataset.
 
-`FOLLOWERS_COUNT` is a total attempt budget, not a guaranteed row count or followers per user. `LIKES_COUNT` is the combined `Like`/`Dislike` target, capped at the possible user–post pairs. The example requests 100,000 reactions out of 20,000,000 possible pairs, not a complete reaction matrix. See [Configuration](#configuration) for prerequisites and validation limitations.
+`FOLLOWERS_COUNT` is a total attempt budget, not a guaranteed row count or followers per user. `POST_LIKES_COUNT` and `COMMENT_LIKES_COUNT` each combine `Like`/`Dislike` reactions, capped at the possible user–post and user–comment pairs respectively on a fresh table. The example requests 100,000 post reactions out of 20,000,000 possible pairs and 100,000 comment reactions out of 10,000,000 possible pairs, not complete reaction matrices. Rename an older `.env`'s `LIKES_COUNT` to `POST_LIKES_COUNT` and add `COMMENT_LIKES_COUNT`; the old name is not read. See [Configuration](#configuration) for prerequisites and validation limitations.
 
-The example includes 1,000 Argon2 hashes, 20,000 multi-paragraph posts, 100,000 reactions, and 10,000 comments, so it can take substantial time, memory, and disk space. Use the [smaller trial](#optional-smaller-trial-dataset) for a quick first run.
+The example includes 1,000 Argon2 hashes, 20,000 multi-paragraph posts, 10,000 comments, and 100,000 reactions each to posts and comments, so it can take substantial time, memory, and disk space. Use the [smaller trial](#optional-smaller-trial-dataset) for a quick first run.
 
 ### 3. Prepare storage and backups
 
@@ -284,10 +290,11 @@ SUCCESS - <actual-follow-count> Follower(s) Generated And Inserted Successfully
 SUCCESS - 20000 Post(s) Generated And Inserted Successfully
 SUCCESS - 100000 Post Like(s) Generated And Inserted Successfully
 SUCCESS - 10000 Comment(s) Generated And Inserted Successfully
+SUCCESS - 100000 Comment Like(s) Generated And Inserted Successfully
 SUCCESS - Dummy Records Created Successfully
 ```
 
-`<actual-follow-count>` varies and is at most 500; duplicate samples are skipped without retries. The account success line is printed before profiles are generated, so it does not prove profile success. `Post Like(s)` includes both reaction statuses. When existing files are removed, their removal messages precede schema creation:
+`<actual-follow-count>` varies and is at most 500; duplicate samples are skipped without retries. The account success line is printed before profiles are generated, so it does not prove profile success. Both `Post Like(s)` and `Comment Like(s)` include positive and negative reactions. When existing files are removed, their removal messages precede schema creation:
 
 ```text
 SUCCESS - Existing Database File Removed: "DummySocialMedia.db"
@@ -322,13 +329,13 @@ Replace the illustrative IDs with IDs from the current database using [Obtain a 
 
 ### Optional: smaller trial dataset
 
-On a POSIX shell, override all five counts for one generator run without editing `.env`:
+On a POSIX shell, override all six counts for one generator run without editing `.env`:
 
 ```bash
-USERS_COUNT=5 FOLLOWERS_COUNT=6 POSTS_COUNT=3 LIKES_COUNT=10 COMMENTS_COUNT=8 uv run --locked createdummyrecords.py
+USERS_COUNT=5 FOLLOWERS_COUNT=6 POSTS_COUNT=3 POST_LIKES_COUNT=10 COMMENTS_COUNT=8 COMMENT_LIKES_COUNT=12 uv run --locked createdummyrecords.py
 ```
 
-A successful run produces 5 accounts, 5 profiles, up to 6 follows, 3 posts, 10 reactions, and 8 comments. Validate, then start `app.py` separately.
+A successful run produces 5 accounts, 5 profiles, up to 6 follows, 3 posts, 10 post reactions, 8 comments, and 12 comment reactions. Validate, then start `app.py` separately.
 
 > [!WARNING]
 > Smaller counts do not make this a dry run: it still attempts to replace **both** application databases. To preserve them, use separate paths below.
@@ -341,6 +348,7 @@ This complete POSIX-shell command uses the support functions to generate a small
 uv run --locked python - <<'PY'
 from pathlib import Path
 
+from createrecords.commentlikesgeneration import comment_likes_generator
 from createrecords.commentsgenerator import comments_generator
 from createrecords.dbtablecreate import db_table_create
 from createrecords.followersgeneration import followers_generation
@@ -360,7 +368,7 @@ stages = (
     (users_generator, {"user_count": 5}),
     (followers_generation, {"followers_count": 6}),
     (posts_generator, {"post_count": 3}),
-    (post_likes, {"likes_count": 10}),
+    (post_likes, {"post_likes_count": 10}),
     (comments_generator, {"comment_count": 8}),
 )
 
@@ -370,6 +378,14 @@ for generator, options in stages:
     if result["status"] != "SUCCESS":
         raise RuntimeError(result)
 
+# This helper uses database_file_path, unlike the preceding generators.
+result = comment_likes_generator(
+    database_file_path=str(database_path), comment_likes_count=12,
+)
+print(f'{result["status"]} - {result["message"]}')
+if result["status"] != "SUCCESS":
+    raise RuntimeError(result)
+
 print(f"Dataset saved to: {database_path.resolve()}")
 print(f"Log schema saved to: {log_database_path.resolve()}")
 PY
@@ -377,7 +393,7 @@ PY
 
 On another shell, save the Python code between the `PY` markers to a file in the repository root and run it with `uv run --locked <filename>.py`. A failed stage may leave partial sample files; the example does not start Flask. The log table stays empty unless you explicitly write to it. To inspect this dataset, substitute the sample filenames into the inspection commands.
 
-Support calls do not reset files or read `.env`. Initialize schema first, generate accounts/profiles before posts, and generate posts before reactions/comments; follows need accounts only. `app.py` still uses its fixed application paths, not these sample paths. You can call API helpers directly with the sample database.
+Support calls do not reset files or read `.env`. Initialize schema first, generate accounts/profiles before posts, generate posts before post reactions/comments, and generate comments before comment reactions; follows need accounts only. `app.py` still uses its fixed application paths, not these sample paths. You can call API helpers directly with the sample database.
 
 ### Alternative: schema only
 
@@ -401,23 +417,24 @@ if result["status"] != "SUCCESS":
 print(result)
 ```
 
-Use distinct files for the two schemas. `CREATE TABLE IF NOT EXISTS` preserves existing tables but **does not migrate or validate them**. Old profiles may lack generated birth dates and location-code columns; old account verification constraints may require integers rather than current `'true'`/`'false'` text. Choose fresh paths for experiments or back up and perform an explicit migration. Running the standalone generator recreates schemas by deletion, not migration; starting the server does neither.
+Use distinct files for the two schemas. `CREATE TABLE IF NOT EXISTS` preserves existing tables but **does not migrate or validate them**. Old profiles may lack generated birth dates and location-code columns; old account verification constraints may require integers rather than current `'true'`/`'false'` text. Old `comments` tables may lack `comment_id`; creating `comment_likes` does not add or backfill that column. Choose fresh paths for experiments or back up and perform an explicit migration. Running the standalone generator recreates schemas by deletion, not migration; starting the server does neither.
 
 ## Configuration
 
-`createdummyrecords.py` explicitly loads `<current-working-directory>/.env` and is the only entry point that parses and uses the five generation counts. `app.py` does not read or use those counts. However, its `Flask.run()` call leaves Flask's default dotenv loading enabled: with `python-dotenv` installed, the development runner can automatically load discovered `.env` and `.flaskenv` files into the process environment. This does not generate records or override the explicit host, port, and debug arguments in `app.py`.
+`createdummyrecords.py` explicitly loads `<current-working-directory>/.env` and is the only entry point that parses and uses the six generation counts. `app.py` does not read or use those counts. However, its `Flask.run()` call leaves Flask's default dotenv loading enabled: with `python-dotenv` installed, the development runner can automatically load discovered `.env` and `.flaskenv` files into the process environment. This does not generate records or override the explicit host, port, and debug arguments in `app.py`.
 
 | Variable | Script fallback | `.env.example` | Effect |
 | --- | --- | --- | --- |
 | `USERS_COUNT` | `1000` | `1000` | New accounts; profiles are then generated for all account IDs |
 | `FOLLOWERS_COUNT` | `500` | `500` | Random follow-pair attempts |
 | `POSTS_COUNT` | `20000` | `20000` | New post records |
-| `LIKES_COUNT` | `100000` | `100000` | Combined unique reaction target, capped at users × posts on a fresh run |
+| `POST_LIKES_COUNT` | `100000` | `100000` | New positive/negative post reactions, capped at users × posts on a fresh run |
 | `COMMENTS_COUNT` | `10000` | `10000` | New comment records |
+| `COMMENT_LIKES_COUNT` | `100000` | `100000` | New positive/negative comment reactions, capped at users × comments on a fresh run |
 
-All counts use `int(...)`, parsed sequentially in one `try` block: users, follows, posts, comments, then likes. Invalid integers print `ERROR - [Create-Dummy-Records:S4]`, but the script **continues to deletion and generation**. Previously assigned counts may remain usable; unassigned counts produce later errors. Existing process values take precedence over `.env` under the default `load_dotenv()` behavior, and missing values independently use their fallbacks.
+All counts use `int(...)`, parsed sequentially in one `try` block: users, follows, posts, comments, post reactions, then comment reactions. Invalid integers print `ERROR - [Create-Dummy-Records:S4]`, but the script **continues to deletion and generation**. Previously assigned counts may remain usable; unassigned counts produce later errors. Existing process values take precedence over `.env` under the default `load_dotenv()` behavior, and missing values independently use their fallbacks. `LIKES_COUNT` is ignored; it is not a fallback alias for `POST_LIKES_COUNT`.
 
-No range validation is implemented. For the full pipeline, use **`USERS_COUNT > 0`, `POSTS_COUNT > 0`**, and non-negative follow/reaction/comment counts. One user produces no follows. Zero or negative user/post counts are not a supported schema-only mode: posts require existing users even for a zero target, and reactions/comments require existing users and posts even for zero targets. Negative follow/reaction/comment targets make no insert attempts when prerequisites are met. Use the initializer directly for schema-only work.
+No range validation is implemented. For an error-free full pipeline, use **`USERS_COUNT > 0`, `POSTS_COUNT > 0`, `COMMENTS_COUNT > 0`**, and non-negative follow/post-reaction/comment-reaction counts. One user produces no follows. Zero or negative user/post counts are not a supported schema-only mode: posts require existing users even for a zero target, and post reactions/comments require existing users and posts even for zero targets. Comment reactions require existing comments and users **even when `COMMENT_LIKES_COUNT=0`**; setting `COMMENTS_COUNT=0` therefore makes the final generation stage return an error. Negative follow/reaction targets make no insert attempts when prerequisites are met. Use the initializer directly for schema-only work.
 
 ### Other settings defined in code
 
@@ -431,17 +448,17 @@ No range validation is implemented. For the full pipeline, use **`USERS_COUNT > 
 | User-posts list | All posts matching `userid`; no limit, pagination, or explicit ordering |
 | Profile/user-posts parameter | Exactly `userid`; required and nonempty, but not trimmed or format-validated |
 | Single-post parameter | Exactly `postid`; required and nonempty, but not trimmed or format-validated |
-| Profile fields | Four strings and four integer counts; no lists or field selection |
-| Single-post fields | Two strings, two integer counts, and a `post_comments` list; no author, post ID, visibility, or timestamps |
+| Profile fields | Four strings, five integer counts, and five ID lists inside `records`; no field selection |
+| Single-post fields | Two strings, two integer counts, two reacting-user ID lists, and `post_comments`; no author, post ID, visibility, or timestamps |
 | Timestamp zone | `Asia/Kolkata`; ISO 8601 text with `+05:30` offset |
-| User/post IDs | 16 characters sampled from ASCII letters and digits |
+| User/post/comment IDs | 16 characters sampled from ASCII letters and digits |
 | Birth-year generation | Hard-coded range `1900`–`2024`, inclusive |
 | Account verification | Random `'true'`/`'false'` strings |
 | Account status | Random `'active'`, `'suspended'`, or `'deleted'`; no API filtering |
 | Location generation | Country alpha-3 lookup plus an independently sampled ISO subdivision name/code; up to 100 attempts, then all four fields become `'Unknown'` |
 | Logging | Synchronous insert with unredacted JSON header strings and serialized response-body byte count; no rotation |
 
-There are no project-defined environment variables or CLI options for paths, host, port, time zone, or random seed. Support functions accept explicit paths; the post/profile/user-posts helpers use `database_file_path`, while the dashboard and generators use `dummy_database_file_path`. The single-post helper requires `post_id`; the profile and user-posts helpers require `user_id`. No route implements `records`, `fields`, or a configurable result limit.
+There are no project-defined environment variables or CLI options for paths, host, port, time zone, or random seed. Support functions accept explicit paths; the post/profile/user-posts helpers and comment-reaction generator use `database_file_path`, while the dashboard and other generators use `dummy_database_file_path`. The single-post helper requires `post_id`; the profile and user-posts helpers require `user_id`. No route implements `records`, `fields`, or a configurable result limit.
 
 ## HTTP endpoints
 
@@ -570,7 +587,7 @@ if result["status"] != "SUCCESS":
 print(result["message"])
 ```
 
-For all six table counts, use [read-only inspection](#read-only-count-and-integrity-checks), not this endpoint.
+For all seven table counts, use [read-only inspection](#read-only-count-and-integrity-checks), not this endpoint.
 
 ### Posts by a user
 
@@ -583,26 +600,34 @@ For all six table counts, use [read-only inspection](#read-only-count-and-integr
       "post_id": "MnOpQr789012StUv",
       "post_title": "An illustrative fictional post title",
       "post_body": "First fictional paragraph.\n\nSecond fictional paragraph.\n\nThird fictional paragraph.",
-      "likes_count": 4,
-      "dislikes_count": 1,
-      "comments_count": 2
+      "like_counts": 2,
+      "liked_user_ids": ["AbCdEf123456GhIj", "QrStUv123456WxYz"],
+      "dislike_counts": 1,
+      "disliked_user_ids": ["ZaBcDe123456FgHi"],
+      "comment_counts": 2,
+      "comment_ids": ["CcDdEe123456FfGg", "HhIiJj123456KkLl"]
     }
   ]
 }
 ```
 
-Each record has exactly six fields:
+Each record has exactly nine fields:
 
 | Field | JSON type | Source and meaning |
 | --- | --- | --- |
 | `post_id` | String | Stored `posts.post_id`; empty/SQL `NULL` becomes `'Unknown'` |
 | `post_title` | String | Stored title with the same fallback |
 | `post_body` | String | Stored body with the same fallback; generated paragraphs are separated by two newlines |
-| `likes_count` | Integer | Reactions **received by this post** with `like_status = 'Like'` |
-| `dislikes_count` | Integer | Reactions **received by this post** with `like_status = 'Dislike'` |
-| `comments_count` | Integer | All comments whose `post_id` matches this post, including comments without a matching commenter profile |
+| `like_counts` | Integer | Reactions **received by this post** with `like_status = 'Like'` |
+| `liked_user_ids` | List of strings | User IDs from those positive post reactions |
+| `dislike_counts` | Integer | Reactions **received by this post** with `like_status = 'Dislike'` |
+| `disliked_user_ids` | List of strings | User IDs from those negative post reactions |
+| `comment_counts` | Integer | All comments whose `post_id` matches this post, including comments without a matching commenter profile |
+| `comment_ids` | List of strings | Matching stored `comments.comment_id` values; SQL `NULL` IDs are omitted |
 
-The helper uses one connection and a parameterized `WHERE p.user_id = ?` query with three correlated count subqueries. It needs `posts`, `likes`, and `comments`; it does **not** join or query `users`/`profiles`. Posts without matching accounts/profiles can therefore still appear. The response omits the author's name/user ID, visibility, timestamps, and comment text.
+The helper uses **three separate connections**: first a parameterized `WHERE p.user_id = ?` query with three correlated count subqueries, then a posts/comments left join for comment IDs, then a posts/likes/users left join for reacting-user IDs. It needs `posts`, `likes`, `comments` (including `comment_id`), and `users`; it does **not** query `profiles` or `comment_likes`. The users left join does not filter unmatched reacting users, and posts without matching accounts/profiles can still appear. The response omits the author's name/user ID, visibility, timestamps, and comment text.
+
+ID lists have no explicit ordering, and the reaction lists are not independently deduplicated. On a current, consistent database with no concurrent writes, each reaction/comment count matches its corresponding list length. Separate connections do not provide a shared snapshot, so concurrent writes can produce differences. Comment-reaction IDs/counts are not included.
 
 | Request | Behavior with required tables present |
 | --- | --- |
@@ -611,7 +636,7 @@ The helper uses one connection and a parameterized `WHERE p.user_id = ?` query w
 | `/api/userposts?userid=<unmatched-id>` | HTTP `200`, `{"records": []}` if no posts have that author ID; not HTTP `404` |
 | `/api/userposts?userid=abc` or `?userid=%20` | Nonempty value accepted without format checks or whitespace trimming |
 | `/api/userposts?user_id=<id>` | HTTP `400`; the HTTP parameter is exactly `userid` |
-| `/api/userposts?userid=<id>&records=0&fields=post_title` | Extra parameters ignored; all matching posts and all six fields still returned |
+| `/api/userposts?userid=<id>&records=0&fields=post_title` | Extra parameters ignored; all matching posts and all nine fields still returned |
 
 There is no result limit, pagination, explicit ordering, field selection, or visibility/account-status enforcement. `records=abc` is ignored too; it does not produce the old invalid-integer error. Missing required tables or query errors produce HTTP `500`. An account can have no posts even when other users do.
 
@@ -633,14 +658,16 @@ Both arguments are required. The Python keyword is `user_id`, not HTTP's `userid
 
 ### Single-post lookup
 
-**`GET /api/post?postid=<post-id>`** calls `post_route_function(database_file_path, post_id)` and returns its `message` **directly as a top-level five-field JSON object**, without a `records` or `message` wrapper:
+**`GET /api/post?postid=<post-id>`** calls `post_route_function(database_file_path, post_id)` and returns its `message` **directly as a top-level seven-field JSON object**, without a `records` or `message` wrapper:
 
 ```json
 {
   "post_title": "An illustrative fictional post title",
   "post_body": "First fictional paragraph.\n\nSecond fictional paragraph.\n\nThird fictional paragraph.",
-  "likes_count": 4,
-  "dislikes_count": 1,
+  "like_counts": 2,
+  "liked_user_ids": ["AbCdEf123456GhIj", "QrStUv123456WxYz"],
+  "dislike_counts": 1,
+  "disliked_user_ids": ["ZaBcDe123456FgHi"],
   "post_comments": [
     {"user_name": "Jane Doe", "comment": "An illustrative fictional comment."},
     {"user_name": "John Smith", "comment": "Another illustrative fictional comment."}
@@ -652,17 +679,19 @@ Both arguments are required. The Python keyword is `user_id`, not HTTP's `userid
 | --- | --- | --- |
 | `post_title` | String | Stored title; empty/SQL `NULL` or no matching post becomes `'Unknown'` |
 | `post_body` | String | Stored body with the same fallback |
-| `likes_count` | Integer | Reactions received by the matching post with status `'Like'`; zero if no post matches |
-| `dislikes_count` | Integer | Reactions received by the matching post with status `'Dislike'`; zero if no post matches |
+| `like_counts` | Integer | Reactions received by the matching post with status `'Like'`; zero if no post matches |
+| `liked_user_ids` | List of strings | User IDs from positive reactions to the matching post |
+| `dislike_counts` | Integer | Reactions received by the matching post with status `'Dislike'`; zero if no post matches |
+| `disliked_user_ids` | List of strings | User IDs from negative reactions to the matching post |
 | `post_comments` | List | Matching comments inner-joined to commenter profiles, each with exactly `user_name` and `comment` strings |
 
-Each comment's `user_name` is a **display name**, not `profiles.user_name` or an ID: first and last names each use `(value or 'Unknown').title()`, joined by one space. `comment` is `str(comment_content or 'Unknown')`. Comments without a matching profile are omitted, so the length of `post_comments` can differ from `/api/userposts`'s `comments_count`.
+Each comment's `user_name` is a **display name**, not `profiles.user_name` or an ID: first and last names each use `(value or 'Unknown').title()`, joined by one space. `comment` is `str(comment_content or 'Unknown')`. Comments without a matching profile are omitted, so the length of `post_comments` can differ from `/api/userposts`'s `comment_counts`. This list contains neither comment IDs nor comment-reaction counts.
 
-The helper uses one connection for two parameterized queries: the post and its positive/negative reaction counts, then comments joined to `profiles`. It requires `posts`, `likes`, `comments`, and `profiles`, but not `users` or `follows`. There is no author-profile join for the post itself. No explicit read transaction provides a shared snapshot between the queries.
+The helper uses **two separate connections** for three parameterized queries: one connection fetches the post with positive/negative reaction counts and comments joined to `profiles`; another fetches reacting-user IDs through posts/likes/users left joins. It requires `posts`, `likes`, `comments`, `profiles`, and `users`, but not `follows` or `comment_likes`. The users left join does not filter unmatched reacting users. SQL `NULL` user IDs/statuses are skipped when building reaction lists. There is no author-profile join for the post itself, explicit ordering, independent list deduplication, or shared read snapshot. Counts match reaction-list lengths on a current, consistent database without concurrent writes.
 
 | Request | Behavior with required tables present |
 | --- | --- |
-| `/api/post?postid=<existing-post-id>` | HTTP `200`, complete five-field object |
+| `/api/post?postid=<existing-post-id>` | HTTP `200`, complete seven-field object |
 | `/api/post` or `/api/post?postid=` | HTTP `400` before calling the helper |
 | `/api/post?postid=<unmatched-id>` | HTTP `200`, placeholder title/body and zero reaction counts; not HTTP `404` |
 | `/api/post?postid=abc` or `?postid=%20` | Nonempty value accepted without format checks or whitespace trimming |
@@ -675,13 +704,15 @@ For an unmatched ID without associated comments, the response is:
 {
   "post_title": "Unknown",
   "post_body": "Unknown",
-  "likes_count": 0,
-  "dislikes_count": 0,
+  "like_counts": 0,
+  "liked_user_ids": [],
+  "dislike_counts": 0,
+  "disliked_user_ids": [],
   "post_comments": []
 }
 ```
 
-Comments are queried independently by the requested ID: orphaned comments with matching profiles can appear even if the post does not exist. Reaction counts are zero when no post row matches, even if orphaned reactions exist. Database/query errors return HTTP `500`, not a partial result. The response omits post/author IDs, the author's name, visibility, timestamps, and a separate `comments_count`. There is no comment pagination, explicit ordering, authentication, or visibility policy.
+Comments are queried independently by the requested ID: orphaned comments with matching profiles can appear even if the post does not exist. Reaction counts are zero and reacting-user lists are empty when no post row matches, even if orphaned reactions exist. Database/query errors return HTTP `500`, not a partial result. The response omits post/author IDs, the author's name, visibility, timestamps, comment IDs/reactions, and a separate `comment_counts`. There is no comment pagination, explicit ordering, authentication, or visibility policy.
 
 #### Obtain a post ID
 
@@ -722,18 +753,26 @@ Both arguments are required. Use `database_file_path`, not `dummy_database_file_
 
 ### Profile lookup
 
-**`GET /api/profile?userid=<user-id>`** calls `profile_route_function(database_file_path, user_id)`. The route returns the helper's `message` **directly as a top-level eight-field JSON object**, without `records` or `message` wrapping:
+**`GET /api/profile?userid=<user-id>`** calls `profile_route_function(database_file_path, user_id)`. The route returns the helper's fourteen-field `message` dictionary **inside a top-level `records` object**:
 
 ```json
 {
-  "user_first_name": "Jane",
-  "user_last_name": "Doe",
-  "country_code": "USA",
-  "city_code": "US-CA",
-  "posts_count": 2,
-  "likes_count": 4,
-  "comments_count": 3,
-  "following_counts": 2
+  "records": {
+    "user_first_name": "Jane",
+    "user_last_name": "Doe",
+    "country_code": "USA",
+    "city_code": "US-CA",
+    "post_counts": 2,
+    "post_ids": ["MnOpQr789012StUv", "VwXyZa789012BcDe"],
+    "like_counts": 2,
+    "liked_post_ids": ["MnOpQr789012StUv", "VwXyZa789012BcDe"],
+    "dislike_counts": 1,
+    "disliked_post_ids": ["EfGhIj789012KlMn"],
+    "comment_counts": 3,
+    "comment_ids": ["CcDdEe123456FfGg", "HhIiJj123456KkLl", "MmNnOo123456PpQq"],
+    "following_counts": 2,
+    "following_ids": ["QrStUv123456WxYz", "ZaBcDe123456FgHi"]
+  }
 }
 ```
 
@@ -743,26 +782,36 @@ Both arguments are required. Use `database_file_path`, not `dummy_database_file_
 | `user_last_name` | String | Joined profile last name with the same fallback; stored capitalization is preserved |
 | `country_code` | String | `profiles.user_country_code`; generated ISO 3166-1 alpha-3 code or `'Unknown'` |
 | `city_code` | String | `profiles.user_city_code`; generated ISO 3166-2 subdivision code or `'Unknown'` |
-| `posts_count` | Integer | All posts whose `user_id` matches the requested ID |
-| `likes_count` | Integer | All reactions **made by** the user, including both `Like` and `Dislike`, not likes received by their posts |
-| `comments_count` | Integer | Comments **made by** the user, not comments received by their posts |
+| `post_counts` | Integer | All posts whose `user_id` matches the requested ID |
+| `post_ids` | List of strings | Distinct IDs of posts authored by a matching account |
+| `like_counts` | Integer | Post reactions **made by** the user with status `'Like'`, not likes received by their posts |
+| `liked_post_ids` | List of strings | Distinct post IDs from those positive reactions, for a matching account |
+| `dislike_counts` | Integer | Post reactions **made by** the user with status `'Dislike'` |
+| `disliked_post_ids` | List of strings | Distinct post IDs from those negative reactions, for a matching account |
+| `comment_counts` | Integer | Comments **made by** the user, not comments received by their posts |
+| `comment_ids` | List of strings | Distinct comment IDs authored by a matching account |
 | `following_counts` | Integer | Follow rows with `follower_user_id` equal to the requested ID: how many accounts they follow, not their followers |
+| `following_ids` | List of strings | Distinct followed-user IDs, for a matching account; no target-profile/account join |
 
-The spelling **`following_counts`** is intentional here: it matches the current code exactly. The response contains no authored-post list, followed-user names, email, username, birth date, address, country/city name, bio, IDs, account status, or timestamps. Despite its name, `city_code` identifies a subdivision, not necessarily a city, and need not belong to `country_code`.
+The spellings **`post_counts`, `like_counts`, `dislike_counts`, `comment_counts`, and `following_counts`** match the current code exactly. These are not dashboard's `posts_count` or the older profile's `posts_count`/`likes_count`/`comments_count`. The response includes associated ID lists, but no nested post/comment objects, followed-user names, email, username, birth date, address, country/city name, bio, own user ID, account status, or timestamps. Comment reactions are not queried or counted. Despite its name, `city_code` identifies a subdivision, not necessarily a city, and need not belong to `country_code`.
 
-The helper opens and closes three separate connections on success:
+The helper opens and closes **seven separate connections** on success:
 
 1. Join `users` and `profiles` and fetch names and location codes for `u.user_id = ?`.
-2. Independently count matching rows in `likes`, `comments`, and `posts`.
+2. Independently count positive and negative post reactions, comments, and posts.
 3. Count matching rows in `follows` by `follower_user_id`, **without joining target profiles**.
+4. Fetch distinct authored-post IDs with a `users`/`posts` left join.
+5. Fetch distinct authored-comment IDs with a `users`/`comments` left join.
+6. Fetch distinct followed-user IDs with a `users`/`follows` left join.
+7. Fetch distinct post-ID/status pairs with a `users`/`likes` left join and split them into positive/negative lists.
 
-All six social-media tables are needed. Counts do not depend on finding a matching account/profile and can include orphaned rows. An account without a profile gets `'Unknown'` names/codes but can retain activity counts. The separate connections do not provide one shared snapshot. All values use parameterized queries; no ID format or account-status validation is performed by the helper.
+The original six social-media tables are needed, including `comments.comment_id`; `comment_likes` is not queried. Counts do not depend on finding a matching account/profile and can include orphaned rows, while **all five ID lists require a matching row in `users`**. An account without a profile gets `'Unknown'` names/codes but can retain counts and ID lists. SQL `NULL` IDs are omitted. Lists are distinct but unordered, and need not match counts in orphaned/legacy data or during concurrent writes. The separate connections do not provide one shared snapshot. All values use parameterized queries; no ID format or account-status validation is performed by the helper.
 
 | Request | Behavior |
 | --- | --- |
-| `/api/profile?userid=<existing-user-id>` | HTTP `200`, complete eight-field object |
+| `/api/profile?userid=<existing-user-id>` | HTTP `200`, `records` containing the complete fourteen-field object |
 | `/api/profile` or `/api/profile?userid=` | HTTP `400` before calling the helper |
-| `/api/profile?userid=<unmatched-id>` | HTTP `200`, `'Unknown'` names/codes; normally zero counts in a consistent generated dataset, **not** HTTP `404` |
+| `/api/profile?userid=<unmatched-id>` | HTTP `200`, `records` with `'Unknown'` names/codes, empty ID lists, and normally zero counts in a consistent generated dataset; **not** HTTP `404` |
 | `/api/profile?userid=abc` or `?userid=%20` | Nonempty value accepted without length/format checks or whitespace trimming |
 | `/api/profile?user_id=<id>` | HTTP `400`; the HTTP parameter is exactly `userid` |
 | `/api/profile?userid=<id>&records=0&fields=user_first_name` | `records`/`fields` ignored; full object still returned |
@@ -771,14 +820,22 @@ For an unmatched ID with no associated activity, the complete response is:
 
 ```json
 {
-  "user_first_name": "Unknown",
-  "user_last_name": "Unknown",
-  "country_code": "Unknown",
-  "city_code": "Unknown",
-  "posts_count": 0,
-  "likes_count": 0,
-  "comments_count": 0,
-  "following_counts": 0
+  "records": {
+    "user_first_name": "Unknown",
+    "user_last_name": "Unknown",
+    "country_code": "Unknown",
+    "city_code": "Unknown",
+    "post_counts": 0,
+    "post_ids": [],
+    "like_counts": 0,
+    "liked_post_ids": [],
+    "dislike_counts": 0,
+    "disliked_post_ids": [],
+    "comment_counts": 0,
+    "comment_ids": [],
+    "following_counts": 0,
+    "following_ids": []
+  }
 }
 ```
 
@@ -951,7 +1008,7 @@ All nine arguments are required; schema defaults do not supply Python arguments.
 
 ## Database schema
 
-`createrecords/dbtablecreate.py` defines six tables in `DummySocialMedia.db`; `ServerLog.db` contains the separate [log schema](#recorded-metadata). There is no author-mapping table: posts store authors directly.
+`createrecords/dbtablecreate.py` defines seven tables in `DummySocialMedia.db`; `ServerLog.db` contains the separate [log schema](#recorded-metadata). There is no author-mapping table: posts store authors directly. Post reactions remain in `likes`; comment reactions use `comment_likes`.
 
 ### Relationship model
 
@@ -965,6 +1022,8 @@ erDiagram
     profiles ||..o{ comments : writes
     posts ||..o{ likes : receives
     posts ||..o{ comments : receives
+    comments ||..o{ comment_likes : receives
+    profiles ||..o{ comment_likes : reacts
 ```
 
 The dotted lines are non-identifying relationships: tables have their own `id` primary keys. These are **declared**, not necessarily enforced, relationships. Every foreign key specifies `ON DELETE CASCADE`, but project connections do not enable `PRAGMA foreign_keys = ON`; do not assume referential integrity or cascading deletion is active.
@@ -1058,15 +1117,26 @@ The table also declares `UNIQUE (post_id, user_id)`. Visibility is nullable meta
 
 | Column | Type | Constraints/purpose |
 | --- | --- | --- |
+| `comment_id` | `TEXT` | Required, unique, exactly 16 characters; stable reference for comment reactions within this dataset |
 | `post_id` | `TEXT` | Required, 16 characters; references `posts.post_id` |
 | `user_id` | `TEXT` | Required, 16 characters; references `profiles.user_id` |
 | `comment_content` | `TEXT` | Required |
 
 No unique user–post constraint exists, so one user can comment repeatedly on one post. There is no reply/thread model.
 
+### Comment reactions: `comment_likes`
+
+| Column | Type | Constraints/purpose |
+| --- | --- | --- |
+| `comment_id` | `TEXT` | Required, exactly 16 characters; references `comments.comment_id` |
+| `user_id` | `TEXT` | Required, exactly 16 characters; references `profiles.user_id` |
+| `like_status` | `TEXT` | Required; exactly `'Like'` or `'Dislike'` |
+
+Like the other social-media tables, this table also has `id` and required `row_created_at`. `UNIQUE (comment_id, user_id)` permits at most one reaction per user–comment pair. Both foreign keys declare `ON DELETE CASCADE`, subject to the enforcement limitation above. No API helper queries this table; inspect it through SQLite.
+
 ## Data-generation modules
 
-The following describes successful calls on a fresh schema unless noted. All generators supply `row_created_at` timestamps and use `secrets` for identifiers/relationship choices; Faker supplies content. They do not initialize missing tables.
+The following describes successful calls on a fresh schema unless noted. All six record generators supply `row_created_at` timestamps and use `secrets` for identifiers/relationship choices; Faker supplies content. They do not initialize missing tables.
 
 ### Accounts and profiles: `users_generator()`
 
@@ -1116,24 +1186,41 @@ Text is random word-based content, not guaranteed coherent. Authors are chosen f
 With existing users/posts and a non-negative target, a successful fresh call inserts:
 
 ```text
-reaction_count = min(likes_count, number_of_posts × number_of_users)
+reaction_count = min(post_likes_count, number_of_posts × number_of_users)
 ```
 
-The function loads IDs from `posts` and `users`, samples pairs, tracks them in a set, and retries duplicates until reaching the capped target. Unlike follows, duplicates do not consume a fixed attempt budget. Each pair independently gets `'Like'` or `'Dislike'`; one commit follows the loop, and the success message reports actual inserted reactions.
+The function loads IDs from `posts` and `users`, **loads existing `(post_id, user_id)` pairs from `likes` into its set**, and retries duplicate samples until it has inserted the capped number of **new** reactions. Unlike follows, duplicates do not consume a fixed attempt budget. Each new pair independently gets `'Like'` or `'Dislike'`; one commit follows the loop, and the success message reports newly inserted reactions.
 
 The example/fallback target is `min(100000, 1000 × 20000) = 100,000`, or 0.5% of possible pairs. Requesting 20,000,000 or more with those counts creates a full matrix and is much more expensive. The target is not a per-user/per-post quota. Users can react to their own posts, and some users/posts may have no reactions.
 
-The function checks for posts, then users, **even for `likes_count=0`**. Zero/negative targets insert none when prerequisites exist. Existing reactions are not loaded into the set, so repeated calls can fail on uniqueness; use once on a fresh `likes` table after generating the desired accounts/posts.
+The function checks for posts, then users, **even for `post_likes_count=0`**. Zero/negative targets insert none when prerequisites exist. The Python argument is `post_likes_count`, not the removed `likes_count`.
+
+> [!WARNING]
+> **Reruns can loop indefinitely.** The target is `min(post_likes_count, users × posts)` **new** rows, but the cap does not subtract existing pairs. For a consistent database, if that target exceeds the number of unused pairs, the loop eventually has nothing left to sample and never reaches commit/cleanup. This is not an upsert or a desired final-table count. Use once on a fresh table; for an intentional rerun, compute the remaining capacity and request no more than that many new rows. Near saturation, duplicate rejection can be very slow even when the target is reachable.
 
 ### Comments: `comments_generator()`
 
-Requires existing posts and users even for a zero target. It performs `comment_count` inserts, independently choosing one post and one user each time and generating `Faker.text(max_nb_chars=300)`. With non-negative counts and valid prerequisites, a successful call inserts exactly the requested number, then commits once.
+Requires existing posts and users even for a zero target. It performs `comment_count` inserts, generating a collision-checked 16-character alphanumeric `comment_id`, independently choosing one post and one user each time, and generating `Faker.text(max_nb_chars=300)`. With non-negative counts and valid prerequisites, a successful call inserts exactly the requested number, then commits once.
 
 Pairs are sampled **with replacement**, so repeated comments on the same user–post pair are allowed and there is no cap at possible pairs. No author/status/visibility/follow policy is applied. Matching profiles should exist because the declared user foreign key references `profiles`. Successful repeated calls append comments.
 
+### Comment reactions: `comment_likes_generator()`
+
+Call `comment_likes_generator(database_file_path: str, comment_likes_count: int)` after generating comments. It loads all `comments.comment_id` values, then all account IDs from `users`, requiring both lists to be nonempty **even for a zero target**. On a fresh table with a non-negative target:
+
+```text
+comment_reaction_count = min(comment_likes_count, number_of_comments × number_of_users)
+```
+
+It loads existing `(comment_id, user_id)` pairs from `comment_likes`, rejects duplicate samples, assigns `'Like'`/`'Dislike'` independently, and commits once after inserting the capped number of new reactions. Its returned success message reports the newly inserted count. Users may react to their own comments; no account-status, post-visibility, or follow policy is applied. Matching profiles should exist because the user foreign key references `profiles`.
+
+The example/fallback inserts `min(100000, 10000 × 1000) = 100,000` comment reactions, or 1% of possible pairs. These are separate from the 100,000 post reactions and from profile/post API reaction counts. Zero/negative targets insert none when prerequisites exist. The helper uses **`database_file_path`**, not `dummy_database_file_path`.
+
+**The same rerun warning as `post_likes()` applies:** its new-row cap does not subtract existing pairs. Requesting more new rows than remaining capacity causes indefinite duplicate rejection before commit. Prefer a fresh table, or explicitly calculate a reachable new-row target.
+
 ### Post-commit cleanup
 
-All five record generators delete selected ID lists and call `gc.collect()` after committing/closing insertion connections. Follow generation also records the pair-set size before deleting it. Reactions retain their pair set until the function exits. This is not streaming or bounded-memory generation.
+All six record generators delete selected ID lists and call `gc.collect()` after committing/closing insertion connections. Follow generation also records the pair-set size before deleting it. Both reaction generators retain their pair sets and fetched existing-pair lists until the function exits. This is not streaming or bounded-memory generation.
 
 Cleanup errors can return `ERROR` **after records have committed**; they do not roll back writes.
 
@@ -1144,6 +1231,7 @@ Cleanup errors can return `ERROR` **after records have committed**; they do not 
 | `posts_generator()` | `"6"` | `"7"` |
 | `post_likes()` | `"6"` | `"7"` |
 | `comments_generator()` | `"7"` | `"8"` |
+| `comment_likes_generator()` | `"6"` | `"7"` |
 
 ## Response contract and error handling
 
@@ -1162,7 +1250,7 @@ Example schema result:
 {
   "status": "SUCCESS",
   "file_name": "DB-Table-Create",
-  "step": "10",
+  "step": "11",
   "message": "Tables Created Successfully"
 }
 ```
@@ -1178,7 +1266,7 @@ Example comment-generation failure:
 }
 ```
 
-These are ordinary Python result dictionaries, not serialized JSON or HTTP bodies. `app.py` maps successful home messages to `message`, health dictionaries to `system_info`, and dashboard dictionaries to `records`. For user posts, it extracts `message["records"]` and returns that list under `records` without double-wrapping it. Profile and single-post dictionaries are returned directly as top-level objects. Errors are message-only HTTP `500`; missing/empty `userid` or `postid` values on the corresponding routes are message-only HTTP `400`. Returned logging errors are ignored.
+These are ordinary Python result dictionaries, not serialized JSON or HTTP bodies. `app.py` maps successful home messages to `message`, health dictionaries to `system_info`, and dashboard/profile dictionaries to `records`. For user posts, it extracts `message["records"]` and returns that list under `records` without double-wrapping it. Only single-post dictionaries are returned directly as top-level objects. Errors are message-only HTTP `500`; missing/empty `userid` or `postid` values on the corresponding routes are message-only HTTP `400`. Returned logging errors are ignored.
 
 ### Diagnostics
 
@@ -1187,20 +1275,21 @@ These are ordinary Python result dictionaries, not serialized JSON or HTTP bodie
 | `home_route_function()` | `Home-Route-Function` | `"1"` | `App:S5` |
 | `health_route_function()` | `Health-Route-Function` | `"3"` | `App:S6` |
 | `dashboard_route_function()` | `Dashboard-Route-Function` | `"6"` | `App:S7` |
-| `profile_route_function()` | `Profile-Route-Function` | `"7"` | `App:S8` |
-| `user_posts_route_function()` | `User-Posts-Route-Function` | `"5"` | `App:S9` |
-| `post_route_function()` | `Post-Route-Function` | `"6"` | `App:S10` |
+| `profile_route_function()` | `Profile-Route-Function` | `"11"` | `App:S8` |
+| `user_posts_route_function()` | `User-Posts-Route-Function` | `"7"` | `App:S9` |
+| `post_route_function()` | `Post-Route-Function` | `"7"` | `App:S10` |
 
 - Home only returns success at step `"1"`.
 - Health: imports `"1"`, system information `"2"`.
 - Dashboard: imports `"1"`, path `"2"`, combined account/post counts `"3"`, country/subdivision grouping `"4"`, response construction `"5"`.
-- Profile: imports `"1"`, path `"2"`, names/location-code query `"3"`, reaction/comment/post counts `"4"`, following count `"5"`, response construction `"6"`.
-- User posts: imports `"1"`, path `"2"`, posts with reaction/comment counts `"3"`, response construction `"4"`.
-- Single post: imports `"1"`, path `"2"`, post/reaction-count query `"3"`, joined comment query `"4"`, response construction `"5"`.
+- Profile: imports `"1"`, path `"2"`, names/location-code query `"3"`, positive/negative post-reaction/comment/post counts `"4"`, following count `"5"`, post IDs `"6"`, comment IDs `"7"`, following IDs `"8"`, reacted-to post IDs/statuses `"9"`, response construction `"10"`.
+- User posts: imports `"1"`, path `"2"`, posts with reaction/comment counts `"3"`, comment IDs `"4"`, reacting-user IDs/statuses `"5"`, response construction `"6"`.
+- Single post: imports `"1"`, path `"2"`, post/reaction-count query `"3"`, joined comment query `"4"`, reacting-user IDs/statuses `"5"`, response construction `"6"`.
 - Logger: imports `"1"`, path/timestamp `"2"`, insertion `"3"`; component `Write-Server-Log`.
-- Schema initializer: log creation `"3"`, social-media table creation `"4"`–`"9"`, success `"10"`; component `DB-Table-Create`.
+- Schema initializer: log creation `"3"`, social-media table creation `"4"`–`"10"` (comment reactions at `"10"`), success `"11"`; component `DB-Table-Create`.
+- Comment-reaction generator: imports `"1"`, path `"2"`, comment IDs/prerequisite `"3"`, user IDs/prerequisite `"4"`, existing pairs and insertion `"5"`, cleanup `"6"`, success `"7"`; component `Comment-Likes-Generator`.
 
-The generator prints returned errors as `ERROR - [<file_name>:<step>] - <message>` and caught script exceptions as `ERROR - [Create-Dummy-Records:S<n>] - <message>`. Its calls occupy `S6`–`S11`, and final print is `S12`. It continues after errors, has no explicit failure exit, and does not restore deleted files. The two-file reset is not atomic.
+The generator prints returned errors as `ERROR - [<file_name>:<step>] - <message>` and caught script exceptions as `ERROR - [Create-Dummy-Records:S<n>] - <message>`. Its calls occupy `S6`–`S12` (comment reactions at `S12`), and final print is `S13`. It continues after errors, has no explicit failure exit, and does not restore deleted files. The two-file reset is not atomic.
 
 Application setup/start exceptions print `App:S<n>` and attempt exit status `1`; startup is `App:S11`. Query errors occur when routes are requested, not during startup. Functions catch errors at numbered stages, but error paths do not consistently close connections/roll back writes. Diagnostic stages are implementation details, not stable API guarantees.
 
@@ -1217,7 +1306,7 @@ from pathlib import Path
 import sqlite3
 
 database_path = Path("database/DummySocialMedia.db").resolve()
-tables = ("users", "profiles", "follows", "posts", "likes", "comments")
+tables = ("users", "profiles", "follows", "posts", "likes", "comments", "comment_likes")
 with closing(sqlite3.connect(f"{database_path.as_uri()}?mode=ro", uri=True)) as connection:
     for table in tables:
         count = connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -1233,7 +1322,7 @@ with closing(sqlite3.connect(f"{log_path.as_uri()}?mode=ro", uri=True)) as conne
 PY
 ```
 
-Compare all counts with the generation configuration. Integrity results should be `[('ok',)]` and foreign-key violations `[]`. With example/fallback counts and no overrides, a successful fresh run has 1,000 accounts/profiles each, up to 500 follows, 20,000 posts, 100,000 reactions, and 10,000 comments. The newly generated log table is empty before requests. Schema-only initialization inserts no rows.
+Compare all counts with the generation configuration. Integrity results should be `[('ok',)]` and foreign-key violations `[]`. With example/fallback counts and no overrides, a successful fresh run has 1,000 accounts/profiles each, up to 500 follows, 20,000 posts, 100,000 post reactions, 10,000 comments, and 100,000 comment reactions. The newly generated log table is empty before requests. Schema-only initialization inserts no rows.
 
 Integrity checks do not prove that all intended rows were generated or that an older schema was migrated. Inspect definitions/columns too; the log check prints names for comparison with [Recorded metadata](#recorded-metadata).
 
@@ -1298,7 +1387,7 @@ ORDER BY u.id;
 **Comments with commenter and post information:**
 
 ```sql
-SELECT c.id AS comment_id, c.post_id, p.post_title,
+SELECT c.id AS row_id, c.comment_id, c.post_id, p.post_title,
        pr.user_name AS commenter_name, c.comment_content, c.row_created_at
 FROM comments AS c
 JOIN posts AS p ON p.post_id = c.post_id
@@ -1307,7 +1396,20 @@ ORDER BY c.row_created_at DESC
 LIMIT 100;
 ```
 
-These are inspection queries, not authorization-aware feeds.
+**Comment reactions with separate positive/negative counts:**
+
+```sql
+SELECT c.comment_id, c.post_id, c.comment_content,
+       SUM(CASE WHEN cl.like_status = 'Like' THEN 1 ELSE 0 END) AS like_count,
+       SUM(CASE WHEN cl.like_status = 'Dislike' THEN 1 ELSE 0 END) AS dislike_count
+FROM comments AS c
+LEFT JOIN comment_likes AS cl ON cl.comment_id = c.comment_id
+GROUP BY c.comment_id, c.post_id, c.comment_content, c.row_created_at
+ORDER BY c.row_created_at DESC
+LIMIT 100;
+```
+
+These are inspection queries, not authorization-aware feeds. The `comments.id` integer row key is different from the 16-character `comments.comment_id` used by API ID lists and `comment_likes`.
 
 ### Custom JSON export
 
@@ -1341,33 +1443,35 @@ PY
 | A support script produces no output | It defines a function only. Import/call it, or run the standalone generator for the full pipeline. |
 | Generation finishes but no server is listening | Expected: validate output/databases, then start `uv run --locked app.py`. |
 | Errors precede the final success line, or the generator exits normally despite failures | It continues after errors and prints the final line unconditionally. Check every stage and database counts; use the separate-dataset example to stop on failure. |
-| Generation is slow | Argon2, post text, and large reaction/comment targets are expensive. Override all five counts for a small trial; an older `.env` may retain larger values. |
+| Generation is slow | Argon2, post text, and large reaction/comment targets are expensive. Override all six counts for a small trial; an older `.env` may retain larger values. |
+| An old `LIKES_COUNT` setting has no effect | Rename it to `POST_LIKES_COUNT` and add `COMMENT_LIKES_COUNT`. Only the six current configuration names are read. |
 | Accounts commit before a profile error | The two phases commit separately. Older schemas or reruns can fail profiles after account success; inspect both tables and avoid blindly rerunning. |
 | Cleanup returns `ERROR` but records exist | Cleanup occurs after commit. Inspect counts before rerunning non-idempotent generators. |
 | Changing counts on `app.py` has no effect | Only the generator parses/uses generation counts; the server does not generate data. Flask may load dotenv files implicitly, but those counts still do not affect serving. |
 | `/` has no system information | Expected: `/` is welcome-only. Request `/health`. |
 | `/health` returns HTTP `500` | Inspect `Health-Route-Function` diagnostics; check `psutil`, permissions, and sensor support. Temperature fallback covers an empty mapping, not every unsupported/failing sensor API. |
 | Health free values differ from OS available/free readings | The code uses `total - used` for both memory/storage, not available/free fields. Storage describes `/` only. |
-| `/database`, `/api/users`, or `/api/posts` returns HTTP `404` | These routes are not registered. Use `/dashboard` for account/post/location statistics, `/api/userposts?userid=<id>` for posts by a user, `/api/post?postid=<id>` for one post, and SQLite for account details or six-table counts. |
+| `/database`, `/api/users`, or `/api/posts` returns HTTP `404` | These routes are not registered. Use `/dashboard` for account/post/location statistics, `/api/userposts?userid=<id>` for posts by a user, `/api/post?postid=<id>` for one post, and SQLite for account details or seven-table counts. |
 | `/dashboard` omits follow/reaction/comment totals | Expected: its top-level records contain only `users_count`, `posts_count`, and `country_users`, with nested `cities_users`. Use read-only SQLite checks for other tables. |
 | Country totals differ from the dashboard account total | Grouping counts profiles; `users_count` counts accounts independently. Check partial generation, missing profiles, or orphaned data. |
 | `/dashboard` returns HTTP `500` | Inspect `Dashboard-Route-Function`: step `"3"` queries users/posts together; `"4"` groups profiles by country/subdivision; `"5"` constructs the response. Check file/schema/permissions. |
 | Dashboard city counts are nested or geographically inconsistent | Each country's `cities_users` holds subdivision-code groups. The generator samples subdivisions independently of countries; the names do not guarantee actual cities. |
 | `/api/userposts` returns HTTP `400` | Supply exact `userid` with a nonempty value; there is no `records` validation. |
-| `/api/userposts` returns HTTP `500` | Verify `posts`, `likes`, and `comments`; query errors are step `"3"`. Users/profiles are not required by this helper. |
+| `/api/userposts` returns HTTP `500` | Step `"3"` queries posts/likes/comments; `"4"` queries comment IDs; `"5"` queries posts/likes/users. All four tables and `comments.comment_id` must exist; profiles are not required. |
 | `/api/userposts` is empty while posts exist | It filters by the stored author ID; that user may have no posts, or the ID may be from an older run. An unmatched author normally returns HTTP `200` with an empty list. |
-| `records` or `fields` has no effect | No current route implements limits or field selection. User-post results always contain all matching posts with six fields; single-post results have five top-level fields; profiles have eight. |
-| User-post reaction counts differ from profile `likes_count` | User-post counts measure reactions received by each post, separated by status. Profile counts measure all reactions made by the user, including dislikes. |
+| `records` or `fields` has no effect | No current route implements limits or field selection. User-post results contain all matching posts with nine fields; single-post results have seven top-level fields; profiles wrap fourteen fields in `records`. |
+| User-post reaction counts differ from profile `like_counts`/`dislike_counts` | User-post counts measure reactions received by each post. Profile counts measure post reactions made by the user, split into positive and negative statuses. Neither counts comment reactions. |
 | `/api/post` returns HTTP `400` | Supply exact `postid` with a nonempty value; `post_id` is the Python argument, not the HTTP parameter. |
 | `/api/post` returns HTTP `200` with `'Unknown'` title/body | No post may match, or stored values may be empty/defaulted. Use a current `post_id`; unmatched IDs do not return HTTP `404`. |
-| `/api/post` returns HTTP `500` | Step `"3"` queries posts/likes; `"4"` queries comments/profiles. All four tables must exist, even for an unmatched ID. |
-| Comment-list length differs from user-post `comments_count` | Single-post comments require matching commenter profiles; user-post counts include all matching comment rows. There is no shared snapshot across separate requests. |
-| Post responses omit author/visibility/timestamps | Expected. User-post results expose post IDs and counts; single-post results expose reaction counts and commenter display names, but omit the post ID and author. Query SQLite for other fields. |
+| `/api/post` returns HTTP `500` | Step `"3"` queries posts/likes; `"4"` queries comments/profiles; `"5"` queries posts/likes/users. All five tables must exist, even for an unmatched ID. |
+| Comment-list length differs from user-post `comment_counts` | Single-post comments require matching commenter profiles; user-post counts include all matching comment rows. There is no shared snapshot across separate requests. |
+| Post responses omit author/visibility/timestamps | Expected. User-post results expose post IDs, counts, reacting-user IDs, and comment IDs; single-post results expose reaction counts/user IDs and commenter display names, but omit post/comment IDs and the author. Query SQLite for other fields. |
 | Profile lookup returns HTTP `400` | Supply exact `userid` with a nonempty value; `user_id` is the Python argument, not the HTTP parameter. |
 | Profile lookup returns HTTP `200` with `'Unknown'` fields | No joined profile may match, or stored fields may be empty/defaulted. Check the current ID; regeneration changes IDs. Counts are queried independently. |
-| Profile response still has old post/follow lists or `total_likes` | Restart the current server after updating source; reloader is disabled. Current fields are codes and integer counts, including `likes_count` and `following_counts`. |
-| Profile counts do not match reactions/comments received | They count reactions/comments made **by** the user; reactions include dislikes. `following_counts` counts accounts they follow, not followers. |
-| `/api/profile` returns HTTP `500` | Step `"3"` needs users/profiles and code columns; `"4"` counts likes/comments/posts; `"5"` counts follows. All six tables must exist. |
+| Profile response lacks `records` or still uses old count names | Restart the current server after updating source; reloader is disabled. The current profile wraps fourteen fields, including five counts and five ID lists, in `records`. |
+| Profile counts do not match reactions/comments received | They count post reactions/comments made **by** the user; positive and negative reactions are separate. `following_counts` counts accounts they follow, not followers. |
+| Profile counts differ from ID-list lengths | Counts are independent, but lists require a matching `users` row and omit SQL `NULL` IDs. Check orphaned/legacy data and concurrent writes; profile queries use seven separate connections. |
+| `/api/profile` returns HTTP `500` | Step `"3"` needs users/profiles and code columns; `"4"` counts likes/comments/posts; `"5"` counts follows; `"6"`–`"9"` fetch ID lists. The original six tables and `comments.comment_id` must exist. |
 | Direct post/profile/user-posts calls reject arguments | Use `database_file_path`; single-post calls require `post_id`, profile/user-posts calls require `user_id`. The old `records_limit` argument is not accepted. |
 | Flask starts despite missing tables | Startup does not validate databases. Welcome/health can work while data routes fail and logging is ignored. |
 | `flask --app app run` cannot find an application | Flask is created only in the main block. Use `uv run --locked app.py`; no importable WSGI object is provided. |
@@ -1383,13 +1487,17 @@ PY
 | Logged headers are strings or sizes differ from character count | Decode JSON text; size is serialized body bytes, excluding headers. |
 | Old data/logs disappear | Generator reset unlinks both fixed files. Restore backups if available; server restarts alone preserve them. |
 | Posts/reactions/comments are empty | Check prerequisites, counts, and earlier errors; startup inserts nothing. Zero post targets leave reaction/comment prerequisites unmet. |
-| Fewer reactions than requested | Positive targets cap at users × posts; zero/negative targets insert none. Otherwise inspect errors and rerun safety. |
+| Fewer reactions than requested | Fresh-table positive targets cap at users × posts or users × comments respectively; zero/negative targets insert none when prerequisites exist. Check both reaction counts separately and inspect errors. |
+| `No Comments Found In "comments" Table` with zero comment reactions | The comment-reaction generator checks for comments before checking the target. Generate at least one comment or use support functions to omit that stage. |
+| A reaction-generator rerun never completes | Existing pairs are loaded, but the cap still targets new rows without subtracting them. If the target exceeds unused capacity, duplicate rejection cannot finish. Stop the run and use a fresh table or an explicitly reachable new-row target; neither generator commits until its loop finishes. |
 | Fewer follows than requested | Count is an attempt budget; duplicate samples consume attempts without retries. |
 | Follow selection cannot choose from an empty sequence | No accounts exist. Generate accounts first; zero follows does not bypass other full-pipeline prerequisites. |
-| Direct reruns fail uniqueness checks | Accounts re-create all profiles; follows/reactions ignore existing pairs. Use a fresh separate database. |
+| Direct reruns fail uniqueness checks | Accounts re-create all profiles and follows ignore existing pairs. Reaction generators load existing pairs but can loop indefinitely if the requested new rows exceed remaining capacity. Use a fresh separate database. |
 | `database is locked` follows a failed write | Error paths do not guarantee rollback/close. Release other users or use a fresh process/isolated dataset; server startup does not repair failed generation. |
 | Cannot insert into `user_name`/`user_birth_date` | They are generated columns. Omit them and supply source columns instead. |
 | Missing profile code/birth-date columns or old verification checks | `CREATE TABLE IF NOT EXISTS` is not migration. Use fresh paths or back up and migrate stored data/schema separately. |
+| `no such column: comment_id` | The old `comments` schema lacks the new unique ID column. Initialization does not add/backfill it; use a fresh separate database or back up and explicitly migrate existing comments and references. |
+| Comment reactions are absent from HTTP responses | Expected: `comment_likes` is generated and stored, but no API helper queries it. Inspect it with SQLite. |
 | `city_code` describes a state or conflicts with country | Expected independent subdivision sampling, not a city directory or coherent address. |
 | All four stored location fields are `'Unknown'` | All 100 location attempts failed/yielded empty or `'Unknown'` values; the generator uses a fallback, not a stage failure. |
 | Timestamp/identifier/status constraints fail | Supply required timestamps, 16-character IDs, and exact case-sensitive reaction statuses. |
@@ -1404,7 +1512,7 @@ PY
 ### Security and data handling
 
 - **Development data only:** fictional profiles and hashes of public user IDs are not production credentials.
-- **No authentication/authorization:** dashboard statistics, profile names/codes/counts, and post content are visible to callers. Suspended/deleted accounts and private/followers-only posts are not filtered.
+- **No authentication/authorization:** dashboard statistics, profile names/codes/counts, relationship/activity ID lists, and post content are visible to callers. Suspended/deleted accounts and private/followers-only posts are not filtered.
 - **Host information is exposed:** `/health` reveals OS, architecture, CPU/sensor, memory, and storage data without authentication.
 - **Sensitive logs:** headers/parameters/IPs are plaintext and unredacted, potentially including tokens/cookies. Keep secrets out of requests and manage access/retention.
 - **Development server only:** debug mode and binding to all interfaces are unsafe for untrusted/production exposure.
@@ -1414,13 +1522,13 @@ PY
 
 ### Performance and reproducibility
 
-- **Reaction density:** target `min(L, U × P)` scales multiplicatively for a full matrix. Duplicate rejection stores a set proportional to the target; collecting all `N` pairs takes approximately `N log N` samples in expectation.
+- **Reaction density:** fresh-table targets `min(Lp, U × P)` for posts and `min(Lc, U × C)` for comments scale multiplicatively for full matrices. Duplicate rejection stores existing and new pairs in memory; collecting all `N` possible pairs on a fresh table takes approximately `N log N` samples in expectation. Reruns whose new-row targets exceed unused capacity loop indefinitely.
 - **Argon2 cost:** each account hash configures roughly 64 MiB of working memory plus time/parallelism costs.
 - **Follow overhead:** each attempt rebuilds a non-self candidate list proportional to user count; duplicates do not guarantee an exact target.
 - **Comment/post volume:** one insert per requested row, plus multi-paragraph Faker generation for posts; generation is not streamed in bounded memory.
 - **Location overhead:** up to 100 attempts per profile, repeatedly rebuilding the full subdivision list after successful country lookups, without geographic filtering.
-- **On-demand queries:** dashboard uses two independent connections and profile uses three, with no cache/shared snapshot across them. Country/subdivision grouping and user activity counts can scan large tables; there are no dedicated indexes on `likes.user_id` or `comments.user_id`.
-- **Post payloads are uncapped:** user-post lookup returns every post by the supplied author, and single-post lookup returns every comment with a matching commenter profile. There is no pagination, explicit ordering, or field selection. User-post lookup runs three correlated count subqueries per post; single-post lookup runs two reaction-count subqueries plus its comment query.
+- **On-demand queries:** dashboard uses two independent connections, profile seven, user-post lookup three, and single-post lookup two, with no cache/shared snapshot across them. Country/subdivision grouping, user activity counts, and ID lists can scan large tables; there are no dedicated indexes on `likes.user_id` or `comments.user_id`.
+- **Payloads are uncapped:** user-post lookup returns every post by the supplied author and each post's reaction/comment ID lists; single-post lookup returns all reacting-user IDs and every comment with a matching commenter profile. Profile returns all five associated ID lists. There is no pagination, explicit ordering, or field selection. User-post lookup runs three correlated count subqueries per post plus comment-ID/reaction-ID queries; single-post lookup runs two reaction-count subqueries plus comment and reaction-ID queries.
 - **Health is collected on demand:** every request queries host metrics, including repeated temperature calls.
 - **Synchronous logging adds latency/storage:** each handled response waits for a separate insert/commit attempt. Failed writes can retain locks or wait for SQLite's lock timeout; returned errors are ignored, so this is not a durable audit trail.
 - **No reproducible seed interface:** `secrets`, Faker content, timestamps, and random salts vary; seeding Faker alone cannot reproduce a full dataset.
@@ -1433,15 +1541,16 @@ The repository currently has no automated test suite or configured CI workflow. 
 1. Generate the [separate sample dataset](#alternative-separate-programmatic-dataset).
 2. Run read-only count, integrity, foreign-key, and schema inspections with the sample paths.
 3. Call `dashboard_route_function(dummy_database_file_path=...)` and compare account/post totals and country/subdivision groups with SQL. Check every country's `users_count` equals its nested `cities_users` sum.
-4. Call `user_posts_route_function(database_file_path=..., user_id=...)`; compare `message["records"]` with that user's posts and positive/negative reaction/comment counts. Each record must have exactly six fields. With the sample dataset, lists across all five users contain three posts in total; an individual user may have none.
-5. Call `post_route_function(database_file_path=..., post_id=...)`; compare its **five exact keys**, positive/negative counts, and joined `post_comments` with SQL. Check an unmatched ID's placeholders and an empty string; only the HTTP route rejects an empty ID.
-6. Call `profile_route_function(database_file_path=..., user_id=...)`; compare its **eight exact keys** and counts with SQL, including dislikes and following rows. Check an unmatched ID and empty string; only the HTTP route rejects an empty ID.
+4. Call `user_posts_route_function(database_file_path=..., user_id=...)`; compare `message["records"]` with that user's posts, separate positive/negative counts and reacting-user IDs, and comment counts/IDs. Each record must have exactly nine fields. With the sample dataset, lists across all five users contain three posts in total; an individual user may have none.
+5. Call `post_route_function(database_file_path=..., post_id=...)`; compare its **seven exact keys**, positive/negative counts and reacting-user IDs, and joined `post_comments` with SQL. Check an unmatched ID's placeholders and an empty string; only the HTTP route rejects an empty ID.
+6. Call `profile_route_function(database_file_path=..., user_id=...)`; compare its **fourteen exact keys**, five counts, and five ID lists with SQL. Check positive/negative post reactions separately, following direction, and an unmatched ID/empty string; only the HTTP route rejects an empty ID. Its helper `message` is unwrapped; the HTTP response wraps it in `records`.
 7. Call `home_route_function()` for the welcome string and `health_route_function()` for host data. Account for unsupported sensors rather than assuming every host succeeds.
 8. Write illustrative logs using the sample log path, check the logger returns `None`, decode headers, and compare body-byte size.
+9. Inspect all 8 unique comment IDs and 12 comment reactions in the sample dataset. Confirm no duplicate `(comment_id, user_id)` pairs, valid statuses, and matching referenced comments/profiles. API reaction counts must remain based on `likes`, not `comment_likes`.
 
 Direct API helpers do not log requests; `app.py` handlers do. For HTTP checks against the validated application databases, verify all six success shapes; missing/empty/unmatched `userid` and `postid`; ignored extra query parameters (including `records=abc`); and corresponding log rows. Removed routes, including `/api/posts`, should return `404`, not a record list.
 
-Use `PRAGMA table_xinfo(profiles)` for generated columns and codes, and `PRAGMA table_info(users)` for verification text/defaults. Small random samples need not include every account/reaction status. Do not require country and subdivision codes to agree geographically. Schema defaults apply to omitted columns, not explicit empty strings/SQL `NULL`; generator/API fallbacks are separate behaviors.
+Use `PRAGMA table_xinfo(profiles)` for generated columns and codes, `PRAGMA table_info(users)` for verification text/defaults, and `PRAGMA table_info(comments)`/`PRAGMA table_info(comment_likes)` for comment IDs/reactions. Small random samples need not include every account/reaction status. Compare ID lists as sets unless checking their actual returned order; no order is guaranteed. Do not require country and subdivision codes to agree geographically. Schema defaults apply to omitted columns, not explicit empty strings/SQL `NULL`; generator/API fallbacks are separate behaviors.
 
 This README documents the existing implementation and its limitations; its examples do not add migration, access control, validation, or failure-handling features.
 
