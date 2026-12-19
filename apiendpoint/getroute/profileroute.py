@@ -61,22 +61,11 @@ def profile_route_function(database_file_path: str, user_id: str) -> dict:
     # Reconstructing Database Result And Building Response Data:S6
     try:
         # Building Profile Route Response
-        if not profile_name_rows:
-            profile_user_first_name = 'Unknown'
-            profile_user_last_name = 'Unknown'
-            profile_user_country_code = 'Unknown'
-            profile_user_city_code = 'Unknown'
-        else:
-            profile_user_first_name = str(profile_name_rows[0][0] or 'Unknown')
-            profile_user_last_name = str(profile_name_rows[0][1] or 'Unknown')
-            profile_user_country_code = str(profile_name_rows[0][2] or 'Unknown')
-            profile_user_city_code = str(profile_name_rows[0][3] or 'Unknown')
-
         profile_route_function_response_data = {
-            'user_first_name' : profile_user_first_name,
-            'user_last_name' : profile_user_last_name,
-            'country_code' : profile_user_country_code,
-            'city_code' : profile_user_city_code,
+            'user_first_name' : str(profile_name_rows[0][0] or 'Unknown') if profile_name_rows else 'Unknown',
+            'user_last_name' : str(profile_name_rows[0][1] or 'Unknown') if profile_name_rows else 'Unknown',
+            'country_code' : str(profile_name_rows[0][2] or 'Unknown') if profile_name_rows else 'Unknown',
+            'city_code' : str(profile_name_rows[0][3] or 'Unknown') if profile_name_rows else 'Unknown',
             'posts_count' : int(activity_count_row[2] or 0),
             'likes_count' : int(activity_count_row[0] or 0),
             'comments_count' : int(activity_count_row[1] or 0),
