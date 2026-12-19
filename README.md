@@ -2,7 +2,7 @@
 
 **A Python, SQLite, and Flask toolkit for generating synthetic social-media datasets and exploring relational data models.**
 
-The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. Profiles include SQLite-generated usernames and formatted birth dates, plus country names and ISO 3166-1 alpha-3 country codes. Accounts store verification as `'true'`/`'false'` text and can have `'active'`, `'suspended'`, or `'deleted'` status. The standalone `createdummyrecords.py` script initializes and populates the databases. A separate Flask application, `app.py`, serves a JSON welcome response with host system information, per-table row counts, 16-field account/profile details, posts with author names, and a six-field user activity summary containing names, authored posts, reaction/comment counts, and followed-user names. User and post lists have configurable record limits, but their HTTP response fields are fixed. Handled requests are logged to a separate SQLite database. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
+The project combines a relational social-media schema with generators for fictional accounts, profiles, follow relationships, posts, reactions, and comments. Profiles include SQLite-generated usernames and formatted birth dates, plus country names and ISO 3166-1 alpha-3 country codes. Accounts store verification as `'true'`/`'false'` text and can have `'active'`, `'suspended'`, or `'deleted'` status. The standalone `createdummyrecords.py` script initializes and populates the databases. A separate Flask application, `app.py`, serves a JSON welcome response with host system information, per-table row counts, 16-field account/profile details, posts with author names, and a six-field user activity summary containing names, authored posts, reaction/comment counts, and followed-user names. User and post lists have configurable record limits, but their HTTP response fields are fixed. Handled requests are logged to a separate SQLite database, including request/response headers and response-body size in bytes. It is intended as a development and experimentation tool for working with social-media-shaped data without relying on a live platform or real user records.
 
 **Project version:** `0.1.0` · **Python requirement:** `>=3.15` · **Storage:** SQLite · **Dependency management:** uv · **License:** [MIT](LICENSE)
 
@@ -38,7 +38,7 @@ The codebase has four main responsibilities:
 1. **Schema initialization:** create tables for accounts, profiles, follows, posts, reactions, and comments, plus `server_log` in a separate database.
 2. **Synthetic data generation:** populate accounts, profiles, follows, posts with authorship and visibility, positive/negative reactions, and comments.
 3. **HTTP responses:** independently start a Flask development server against existing databases, with JSON welcome/system-information, database row-count, user-list, post-list, and single-profile lookup routes.
-4. **Request logging:** record handled requests and their response status codes in `log/ServerLog.db`.
+4. **Request logging:** record handled requests, request/response headers, response status codes, and response-body byte counts in `log/ServerLog.db`.
 
 ### Current implementation status
 
@@ -52,7 +52,7 @@ The codebase has four main responsibilities:
 | `apiendpoint/getroute/usersroute.py` | Defines `users_route_function(dummy_database_file_path, records_limit, requested_fields=None)` to return 16 string-valued account/profile fields by default and validate optional field selection for direct Python calls; the HTTP route uses the default full field list |
 | `apiendpoint/getroute/postroute.py` | Defines `post_route_function(database_file_path, records_limit)` to return limited posts joined with profile names, with `author`, `post_title`, and `post_body` fields and `Unknown` fallbacks |
 | `apiendpoint/getroute/profileroute.py` | Defines `profile_route_function(database_file_path, user_id)` to return names, all authored posts, counts of reactions/comments made by that user, and followed-user display names; unmatched profiles use `Unknown` names and no posts |
-| `log/writeserverlog.py` | Defines `write_server_log(...)` to append request metadata to the separate `server_log` table |
+| `log/writeserverlog.py` | Defines `write_server_log(...)` to append request metadata, JSON-serialized request/response headers, and response-body byte counts to the separate `server_log` table |
 | JSON output | Welcome/system information from `GET /`, table counts from `GET /database`, user details from `GET /api/users`, post details from `GET /api/posts`, and user activity from `GET /api/profile`; full follow/reaction/comment records, request logs, and custom exports require manual SQLite queries |
 
 `createdummyrecords.py` attempts all six stages in the following order. A returned `ERROR` or caught exception is printed, but does not stop later stages:
@@ -168,7 +168,7 @@ Schema and generation functions return `dict[str, str]` using the [shared respon
 | `apiendpoint.getroute.usersroute` | `users_route_function(dummy_database_file_path: str, records_limit: int, requested_fields: list \| None = None)` | Validate optional field selection, join `users` and `profiles` on `user_id`, apply `LIMIT ?`, and return all or selected fields from the 16-field detail record with per-field fallbacks |
 | `apiendpoint.getroute.postroute` | `post_route_function(database_file_path: str, records_limit: int)` | Join `posts` and `profiles` on `user_id`, apply `LIMIT ?`, and return string-valued author names, titles, and bodies |
 | `apiendpoint.getroute.profileroute` | `profile_route_function(database_file_path: str, user_id: str)` | Query names and authored posts, count reactions/comments by `user_id`, and list followed-user names in a six-field activity dictionary |
-| `log.writeserverlog` | `write_server_log(log_database_file_path: str, request_method: str, request_path: str, request_parameter: str, response_status_code: int, client_ip: str)` | Append a timestamped request log; return `None` on success or an error dictionary on failure |
+| `log.writeserverlog` | `write_server_log(log_database_file_path: str, request_method: str, request_http_headers: str, request_path: str, request_parameter: str, response_status_code: int, response_http_headers: str, response_size_in_bytes: int, client_ip: str)` | Append a timestamped request log including serialized headers and body size; all nine arguments are required; return `None` on success or an error dictionary on failure |
 
 For direct calls, initialize the schema and generate accounts/profiles before posts, then generate reactions and comments. Follow generation only depends on accounts. The generators do not initialize missing tables for you. See the [programmatic generation example](#alternative-generate-a-separate-dataset-programmatically) for a complete sequence that preserves the main database.
 
@@ -182,7 +182,7 @@ The six `createrecords/` modules, the five `apiendpoint/getroute/` helpers, and 
 - **uv** for the recommended dependency installation and execution workflow.
 - A Python build with **SQLite support**. The schema uses stored generated columns, requiring SQLite **3.31.0 or newer**.
 - Existing parent directories and write access for both database files, including permission to replace both the dataset and the request-log database.
-- IANA time-zone data for `Asia/Kolkata` when running any record generator. Some systems need an additional system time-zone package or the Python `tzdata` package. The lockfile includes `tzdata` as a Windows-only transitive dependency of Faker, not as an unconditional project dependency.
+- IANA time-zone data for `Asia/Kolkata` when generating records **or writing request logs**, including requests handled by `app.py`. Some systems need an additional system time-zone package or the Python `tzdata` package. The lockfile includes `tzdata` as a Windows-only transitive dependency of Faker, not as an unconditional project dependency. Without this data, the logger can return an error that the routes silently ignore even when HTTP responses succeed.
 
 SQLite is accessed through Python's standard-library `sqlite3` module; no separate database server is required. The SQLite command-line tool is optional.
 
@@ -245,15 +245,18 @@ Its settings are:
 
 ```dotenv
 USERS_COUNT=10000
-FOLLOWERS_COUNT=9000
+FOLLOWERS_COUNT=5000
 POSTS_COUNT=200000
 LIKES_COUNT=10000000
 COMMENTS_COUNT=1000000
 ```
 
-These values match `.env.example`, **not** the smaller fallback defaults in `createdummyrecords.py`; the [configuration table](#configuration) lists both. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. `LIKES_COUNT` is the **total reaction target**, including both `Like` and `Dislike` rows, not a per-user or per-post count. The generator retries duplicate samples until it inserts `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` unique pairs. The example values produce **10,000,000 reaction rows** out of 2,000,000,000 possible pairs and **1,000,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow, reaction, and comment counts may be zero. `app.py` does not load `.env` or read these counts.
+These values match `.env.example`. The script fallbacks use the same user, follow-attempt, and post counts, but default to **1,000,000 reactions and 10,000,000 comments**; the [configuration table](#configuration) lists both configurations. Spaces around `=` in the example file are accepted by `python-dotenv`. `USERS_COUNT` controls account/profile generation; `FOLLOWERS_COUNT` controls follow-generation **attempts**, not a guaranteed number of rows. `POSTS_COUNT` and `COMMENTS_COUNT` control how many post and comment records are generated. `LIKES_COUNT` is the **total reaction target**, including both `Like` and `Dislike` rows, not a per-user or per-post count. The generator retries duplicate samples until it inserts `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` unique pairs. The example values produce **10,000,000 reaction rows** out of 2,000,000,000 possible pairs and **1,000,000 comments** after a successful fresh run. Use positive user and post counts for the full pipeline; follow, reaction, and comment counts may be zero. `app.py` does not load `.env` or read these counts.
 
 If you already have a `.env` from an older version, update its counts to the example values above or keep your own overrides. Add `LIKES_COUNT=10000000` to match the current example; when omitted from both `.env` and the process environment, it falls back to `1000000` rather than automatically requesting every possible reaction pair. Set `LIKES_COUNT` to at least `USERS_COUNT × POSTS_COUNT` only if you deliberately need the full matrix; the example user/post counts would produce 2,000,000,000 reaction rows.
+
+> [!IMPORTANT]
+> A missing `.env` does **not** select a small trial dataset. With no process overrides, the fallbacks request 10,000 users, 5,000 follow attempts, 200,000 posts, 1,000,000 reactions, and **10,000,000 comments**. Keep `COMMENTS_COUNT=1000000` to match the example, or explicitly set all five smaller trial counts below.
 
 The example dataset includes 10,000 Argon2 password hashes, 200,000 multi-paragraph posts, 10,000,000 reaction inserts, and 1,000,000 comments, so generation can take substantial time, memory, and disk space. For a faster first run, use the [smaller trial dataset](#optional-use-a-smaller-trial-dataset) below; its counts intentionally override the example configuration and fallback defaults. Flask starts only when you run the separate server command.
 
@@ -316,7 +319,7 @@ SUCCESS - Existing Database File Removed: "DummySocialMedia.db"
 SUCCESS - Existing Log Database File Removed: "ServerLog.db"
 ```
 
-The resulting social-media database contains six application tables, and `log/ServerLog.db` contains the separate `server_log` table. With the example configuration, a successful fresh run inserts 10,000 accounts and 10,000 profiles, up to 9,000 follows, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments. The message `Post Like(s)` counts both `Like` and `Dislike` rows. Each generator execution attempts to replace both database files; server restarts do not. A failed reset can leave either existing file in place. See [Inspecting and validating the database](#inspecting-and-validating-the-database) for read-only checks.
+The resulting social-media database contains six application tables, and `log/ServerLog.db` contains the separate `server_log` table. With the example configuration, a successful fresh run inserts 10,000 accounts and 10,000 profiles, up to 5,000 follows, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments. The message `Post Like(s)` counts both `Like` and `Dislike` rows. Each generator execution attempts to replace both database files; server restarts do not. A failed reset can leave either existing file in place. See [Inspecting and validating the database](#inspecting-and-validating-the-database) for read-only checks.
 
 ### 5. Start the API against the generated databases
 
@@ -424,13 +427,13 @@ The main block in `createdummyrecords.py` calls `load_dotenv()` with `<current-w
 
 | Variable | Script fallback | `.env.example` value | Parsing | Current effect |
 | --- | --- | --- | --- | --- |
-| `USERS_COUNT` | `5000` | `10000` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
-| `FOLLOWERS_COUNT` | `4000` | `9000` | `int(...)` | Number of random follow-generation attempts |
-| `POSTS_COUNT` | `20000` | `200000` | `int(...)` | Number of post records to generate |
+| `USERS_COUNT` | `10000` | `10000` | `int(...)` | Number of new account records; profiles are then generated for all account IDs |
+| `FOLLOWERS_COUNT` | `5000` | `5000` | `int(...)` | Number of random follow-generation attempts |
+| `POSTS_COUNT` | `200000` | `200000` | `int(...)` | Number of post records to generate |
 | `LIKES_COUNT` | `1000000` | `10000000` | `int(...)` | Total unique reaction target (`Like` and `Dislike` combined), capped at `USERS_COUNT × POSTS_COUNT` on a fresh run |
-| `COMMENTS_COUNT` | `100000` | `1000000` | `int(...)` | Number of comment records to generate |
+| `COMMENTS_COUNT` | `10000000` | `1000000` | `int(...)` | Number of comment records to generate; the fallback is ten times the example value |
 
-All five counts are parsed sequentially in one `try` block before database initialization. An invalid integer, including an invalid `LIKES_COUNT`, prints an `ERROR - [Create-Dummy-Records:S4]` diagnostic, but the script **continues to database deletion and later stages**. Counts assigned before the failure can still be used, while unassigned counts cause further errors; there is no safe validation-only path. Existing process environment variables take precedence over `.env` under the default `load_dotenv()` behavior. A missing `.env` is not itself an error; process values and script fallbacks still apply. `.env.example` is not loaded automatically: copying it to `.env` selects 10,000 users, 9,000 follow attempts, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments unless process values override them. If neither source supplies a variable, its smaller script fallback applies independently. No positive-range validation is implemented. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, `LIKES_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows. Validate configuration and back up both databases before executing the generator.
+All five counts are parsed sequentially in one `try` block before database initialization, in the order `USERS_COUNT`, `FOLLOWERS_COUNT`, `POSTS_COUNT`, `COMMENTS_COUNT`, then `LIKES_COUNT`. An invalid integer, including an invalid `LIKES_COUNT`, prints an `ERROR - [Create-Dummy-Records:S4]` diagnostic, but the script **continues to database deletion and later stages**. Counts assigned before the failure can still be used, while unassigned counts cause further errors; there is no safe validation-only path. Existing process environment variables take precedence over `.env` under the default `load_dotenv()` behavior. A missing `.env` is not itself an error; process values and script fallbacks still apply. `.env.example` is not loaded automatically: copying it to `.env` selects 10,000 users, 5,000 follow attempts, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments unless process values override them. If neither source supplies a variable, its script fallback applies independently; the comment fallback is larger than the example, not smaller. No positive-range validation is implemented. For a successful full pipeline, use `USERS_COUNT > 0`, `POSTS_COUNT > 0`, `FOLLOWERS_COUNT >= 0`, `LIKES_COUNT >= 0`, and `COMMENTS_COUNT >= 0`. Use at least two users for meaningful follows; one user produces no follows. Validate configuration and back up both databases before executing the generator.
 
 Zero or negative user/post counts do not provide a supported schema-only mode for `createdummyrecords.py`: the post generator requires users even when asked to generate zero posts, and the reaction and comment generators require existing posts and users. With no users, positive follow attempts fail even earlier. `LIKES_COUNT=0` and `COMMENTS_COUNT=0` skip their respective inserts, but both generators still check their user/post prerequisites. Negative follow/reaction/comment counts are not rejected; they make no insert attempts. For schema-only initialization, call `db_table_create()` directly as shown above.
 
@@ -442,6 +445,8 @@ Other settings are currently defined in code:
 | Database reset policy | `createdummyrecords.py` attempts to delete both existing database files on every execution; `app.py` never resets them; parent directories must already exist |
 | Request-log database location | Both scripts use `<current-working-directory>/log/ServerLog.db`; `db_table_create()` and `write_server_log()` accept an explicit log path |
 | Request-log retention | Server restarts preserve existing logs; a successful generator reset deletes them; no rotation or retention limit |
+| Request-log headers | `json.dumps(dict(request.headers))` and `json.dumps(dict(response[0].headers))`, stored as text without redaction |
+| Request-log response size | `len(response[0].get_data())`, stored as an integer byte count for the serialized response body; excludes HTTP headers |
 | Home system information | Logical CPU count, total RAM, total root-filesystem capacity, and OS platform string, collected for each `GET /` |
 | Flask bind address and port | `0.0.0.0:5000` (all network interfaces); use `http://127.0.0.1:5000/` locally |
 | Flask debug and reloader settings | `debug=True`, `use_reloader=False` |
@@ -530,7 +535,7 @@ The `GB`-labelled values use binary division (`1024**3`, technically GiB). The h
   "records": {
     "users": 10000,
     "profiles": 10000,
-    "follows": 8999,
+    "follows": 4999,
     "posts": 200000,
     "likes": 10000000,
     "comments": 1000000
@@ -538,7 +543,7 @@ The `GB`-labelled values use binary division (`1024**3`, technically GiB). The h
 }
 ```
 
-This is an illustrative response for the example configuration; the follow count varies and is at most `9000`. The endpoint reports the current database contents, which can differ from `.env` if you have not regenerated after changing counts. Despite the `records` key, the values are **integer row counts**, not lists of account, profile, follow, post, reaction, or comment records. The endpoint accepts no filtering, pagination, or table-selection parameters, performs no regeneration, and runs fresh count queries on every request. Use [`GET /api/users`](#get-apiusers--user-details) for account/profile details, [`GET /api/posts`](#get-apiposts--post-details) for post details, or the [SQLite queries and export example](#queries-for-the-current-schema) for other record types and custom fields.
+This is an illustrative response for the example configuration; the follow count varies and is at most `5000`. The endpoint reports the current database contents, which can differ from `.env` if you have not regenerated after changing counts. Despite the `records` key, the values are **integer row counts**, not lists of account, profile, follow, post, reaction, or comment records. The endpoint accepts no filtering, pagination, or table-selection parameters, performs no regeneration, and runs fresh count queries on every request. Use [`GET /api/users`](#get-apiusers--user-details) for account/profile details, [`GET /api/posts`](#get-apiposts--post-details) for post details, or the [SQLite queries and export example](#queries-for-the-current-schema) for other record types and custom fields.
 
 You can also call the helper without starting Flask or regenerating data:
 
@@ -885,30 +890,52 @@ The application uses Flask's **development server**, with debug mode enabled and
 
 ## Request logging
 
-`db_table_create(dummy_database_file_path, log_database_file_path)` initializes `server_log` in the separate log database before creating the six social-media tables. `app.py` uses `log/ServerLog.db` and calls `write_server_log()` before returning each explicitly handled response from `/`, `/database`, `/api/users`, `/api/posts`, and `/api/profile`, including HTTP `400` validation failures and HTTP `500` errors. An unmatched profile lookup is logged with status `200`; missing/empty `userid` is logged with status `400`.
+`db_table_create(dummy_database_file_path, log_database_file_path)` initializes `server_log` in the separate log database before creating the six social-media tables. `app.py` uses `log/ServerLog.db` and calls `write_server_log()` before returning each explicitly handled response from `/`, `/database`, `/api/users`, `/api/posts`, and `/api/profile`, including HTTP `400` validation failures and HTTP `500` errors. Each call supplies JSON-serialized request/response headers and the serialized response body's byte count, in addition to the original request metadata. An unmatched profile lookup is logged with status `200`; missing/empty `userid` is logged with status `400`.
 
 ### Recorded metadata
 
-| Column | Value written by `app.py` or the logging helper |
-| --- | --- |
-| `id` | SQLite `INTEGER PRIMARY KEY AUTOINCREMENT` |
-| `method` | `request.method`; schema allows only `GET` or `POST` |
-| `endpoint` | `request.path`, such as `/api/users`, `/api/posts`, or `/api/profile` |
-| `parameter` | `urlencode(request.args)`, without a leading `?`; an empty string when no query parameters are present |
-| `status_code` | The route's response status; schema allows only `200`, `400`, or `500` |
-| `client_ip` | `request.remote_addr`, or `'unknown'` if absent |
-| `row_inserted_at` | Time-zone-aware ISO 8601 timestamp in `Asia/Kolkata` |
+| Column | SQLite type | Value written by `app.py` or the logging helper |
+| --- | --- | --- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` |
+| `method` | `TEXT` | `request.method`; schema allows only `GET` or `POST` |
+| `request_http_headers` | `TEXT` | `json.dumps(dict(request.headers))`; schema default is `'{}'` |
+| `endpoint` | `TEXT` | `request.path`, such as `/api/users`, `/api/posts`, or `/api/profile` |
+| `parameter` | `TEXT` | `urlencode(request.args)`, without a leading `?`; an empty string when no query parameters are present |
+| `status_code` | `INTEGER` | The route's response status; schema allows only `200`, `400`, or `500` |
+| `response_http_headers` | `TEXT` | `json.dumps(dict(response[0].headers))`; schema default is `'{}'` |
+| `response_size_in_bytes` | `INTEGER` | `len(response[0].get_data())`; schema default is `0`; the logger applies `int()` before insertion |
+| `client_ip` | `TEXT` | `request.remote_addr`, or `'unknown'` if absent |
+| `row_inserted_at` | `TEXT` | Time-zone-aware ISO 8601 timestamp in `Asia/Kolkata` |
 
 All columns except `id` are `NOT NULL`. The log table has no foreign keys or relationship to the synthetic accounts. The query string is re-encoded from parsed arguments, not stored as the original raw URL; repeated query keys are not preserved as a complete multi-value list. The client IP is the connection address seen by Flask; the application does not configure proxy-header handling.
+
+Header values are stored as JSON **text**, not separate header rows. Use `json.loads()` to inspect them as dictionaries. Converting headers to `dict` does not preserve repeated header values as a complete multi-value list. Headers are captured inside the route, before any later response processing by Flask or middleware. The schema does not validate JSON syntax or impose a non-negative check on response size; direct callers are responsible for supplying sensible values.
+
+`response_size_in_bytes` measures the body bytes returned by `get_data()`, not the number of Python characters, records, database bytes, or the full HTTP message size. It excludes HTTP headers and transport overhead and does not measure bytes actually delivered to a client. Neither request nor response bodies are saved in the log.
+
+### Compatibility with older log databases
+
+An older `server_log` table may lack `request_http_headers`, `response_http_headers`, and `response_size_in_bytes`. Restarting `app.py` or calling `db_table_create()` again does **not** add them: schema initialization uses `CREATE TABLE IF NOT EXISTS`, not migrations. The updated logger's insert will return an error against that old schema, and the routes will silently ignore it even when the HTTP response succeeds.
+
+Stop the server, back up the log database, and inspect `PRAGMA table_info(server_log);` before upgrading. To preserve an otherwise compatible old log table, run only the statements for columns that are missing, once each, against the backed-up `log/ServerLog.db` using a SQLite client:
+
+```sql
+ALTER TABLE server_log ADD COLUMN request_http_headers TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE server_log ADD COLUMN response_http_headers TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE server_log ADD COLUMN response_size_in_bytes INTEGER NOT NULL DEFAULT 0;
+```
+
+Existing rows receive the defaults; their original headers and response sizes cannot be recovered from those placeholders. Do not rerun an `ADD COLUMN` statement for a column that already exists. Alternatively, use fresh database paths for experiments. Running `createdummyrecords.py` creates the current schema by deleting **both** application databases, so it is not a log-only upgrade or a way to preserve previous records.
 
 ### Retention and limitations
 
 - **Logs survive server restarts but are removed by a successful generator reset:** `app.py` appends to the existing log database without resetting it. Running `createdummyrecords.py` attempts to delete both database files before schema initialization, including all request logs. The two deletions share one `try` block: failure deleting the social-media database skips deletion of the log database, and either existing file can survive a failed reset. Calling `db_table_create()` alone uses `CREATE TABLE IF NOT EXISTS` and preserves existing log rows; it is the standalone generator's reset, not the initializer, that removes them. There is no rotation, pruning, migration, or log-viewing HTTP endpoint.
-- **Logging is synchronous:** each call opens a SQLite connection, inserts one row, commits, and closes the connection on success. It does not store response bodies, request bodies, headers, request duration, or startup/generation diagnostics.
+- **Logging is synchronous:** each call opens a SQLite connection, inserts one row including headers and response-body size, commits, and closes the connection on success. It does not store request/response bodies, request duration, or startup/generation diagnostics.
 - **Failures are not surfaced by the routes:** `write_server_log()` returns `None` on success or an `ERROR` dictionary on failure. `app.py` does not inspect this return value, so a returned logging error does not change the response or print a logging diagnostic. Missing logs do not necessarily mean the request failed.
+- **Failed inserts can affect later log writes:** the logger returns from its insertion-error handler without explicitly rolling back or closing the SQLite connection. A constraint failure, including an automatic `HEAD` request rejected by the method check, can retain a write lock until that connection is cleaned up. Subsequent GET requests can still return successful HTTP responses while their log writes fail with `database is locked`. Cleanup timing is not guaranteed; stopping and restarting the server process releases its connections without resetting the databases.
 - **This is not a complete access log:** Flask-generated responses outside these handlers, such as `404`, `405`, and automatic `OPTIONS`, are not logged here. Flask automatically permits `HEAD` for GET routes, but its logging attempt fails the table's method check. No POST route is registered even though the log schema permits `POST`.
 - **No automatic initialization by the logger:** direct `write_server_log()` calls require an existing parent directory and `server_log` table. A missing file can be created empty by SQLite before insertion fails with `no such table: server_log`.
-- **Treat logs as sensitive local data:** request parameters and client IP addresses are retained in plaintext. Avoid placing secrets in query strings and manage access and retention yourself.
+- **Treat logs as sensitive local data:** request parameters, client IP addresses, and request/response headers are retained in plaintext without redaction. Headers can include `Authorization`, `Cookie`, or `Set-Cookie` values when present. Avoid sending real credentials to this development API or placing secrets in query strings, and manage access and retention yourself.
 
 ### Read-only log inspection
 
@@ -924,7 +951,8 @@ log_path = Path("log/ServerLog.db").resolve()
 log_uri = f"{log_path.as_uri()}?mode=ro"
 with closing(sqlite3.connect(log_uri, uri=True)) as connection:
     rows = connection.execute("""
-        SELECT method, endpoint, parameter, status_code, client_ip, row_inserted_at
+        SELECT method, request_http_headers, endpoint, parameter, status_code,
+               response_http_headers, response_size_in_bytes, client_ip, row_inserted_at
         FROM server_log
         ORDER BY id DESC
         LIMIT 10
@@ -934,22 +962,33 @@ with closing(sqlite3.connect(log_uri, uri=True)) as connection:
 PY
 ```
 
-The read-only connection refuses to create a missing log file. For a direct logging call after initializing both schemas:
+The read-only connection refuses to create a missing log file. This query requires the current log schema; inspect or migrate an older table as described above if the new columns are missing. For a direct logging call after initializing both schemas:
 
 ```python
+import json
+
 from log.writeserverlog import write_server_log
 
+response_body = json.dumps({"records": []}).encode("utf-8")
 result = write_server_log(
     log_database_file_path="log/ServerLog.db",
     request_method="GET",
+    request_http_headers=json.dumps({"Accept": "application/json"}),
     request_path="/api/users",
     request_parameter="records=1",
     response_status_code=200,
+    response_http_headers=json.dumps({
+        "Content-Type": "application/json",
+        "Content-Length": str(len(response_body)),
+    }),
+    response_size_in_bytes=len(response_body),
     client_ip="127.0.0.1",
 )
 if result is not None:
     raise RuntimeError(result["message"])
 ```
+
+This example records illustrative response metadata; it does not send an HTTP request or save `response_body`. All nine logger arguments are required, including both header strings and the integer size. Schema defaults do not supply Python arguments. Direct callers serialize headers themselves; the helper stores the supplied strings without parsing or redacting them.
 
 ## Database Table Schema
 
@@ -1137,7 +1176,7 @@ reaction_count = min(likes_count, number_of_posts × number_of_users)
 
 It loads all IDs from `posts` and `users`, randomly selects pairs, tracks already selected pairs in an in-memory set, and retries duplicates until it reaches the capped target. Unlike follow generation, duplicate samples do not consume a fixed attempt budget. Each pair independently receives either `'Like'` or `'Dislike'` and a time-zone-aware `Asia/Kolkata` timestamp. It commits once after the insertion loop and reports the **actual inserted reaction count**.
 
-For the example configuration, this is `min(10000000, 10000 × 200000) = 10,000,000` reaction rows, or 0.5% of the possible pairs. A target of `2000000000` or more produces all 2,000,000,000 possible pairs with those user/post counts, which is much more expensive. With no environment configuration, the script fallbacks instead produce `min(1000000, 5000 × 20000) = 1,000,000` reactions, or 1% of 100,000,000 possible pairs. The target includes both reaction statuses and is not a per-post or per-user quota. Comments are generated separately in the next stage.
+For the example configuration, this is `min(10000000, 10000 × 200000) = 10,000,000` reaction rows, or 0.5% of the possible pairs. A target of `2000000000` or more produces all 2,000,000,000 possible pairs with those user/post counts, which is much more expensive. With no environment configuration, the script fallbacks instead produce `min(1000000, 10000 × 200000) = 1,000,000` reactions, or 0.05% of 2,000,000,000 possible pairs. The target includes both reaction statuses and is not a per-post or per-user quota. Comments are generated separately in the next stage.
 
 When the target is below the possible pair count, not every user reacts to every post; some users or posts may have no reactions. Authors may react to their own posts, regardless of post visibility, account status, or follow relationships. These are synthetic relationships, not a simulation of access-control rules. The function returns an error if no posts exist, then checks that users exist, **even when `likes_count=0`**. Zero or negative targets insert no reactions when both prerequisites are met; a target above the pair count is capped rather than rejected.
 
@@ -1249,7 +1288,7 @@ with closing(sqlite3.connect(database_uri, uri=True)) as connection:
 PY
 ```
 
-With positive user/post counts and non-negative follow/reaction/comment counts, a successful fresh full-pipeline run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example` copied to `.env` and no process overrides, the counts are 10,000 users, 10,000 profiles, up to 9,000 follows, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments. With no environment configuration, the script fallbacks produce 5,000 users/profiles, up to 4,000 follows, 20,000 posts, 1,000,000 reactions, and 100,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
+With positive user/post counts and non-negative follow/reaction/comment counts, a successful fresh full-pipeline run should report `USERS_COUNT` rows in both `users` and `profiles`, a variable follow count no greater than `FOLLOWERS_COUNT`, `POSTS_COUNT` posts, `min(LIKES_COUNT, USERS_COUNT × POSTS_COUNT)` reactions, `COMMENTS_COUNT` comments, `Integrity: ok`, and an empty foreign-key violation list. With `.env.example` copied to `.env` and no process overrides, the counts are 10,000 users, 10,000 profiles, up to 5,000 follows, 200,000 posts, 10,000,000 reactions, and 1,000,000 comments. With no environment configuration, the script fallbacks produce 10,000 users/profiles, up to 5,000 follows, 200,000 posts, 1,000,000 reactions, and 10,000,000 comments. A database created only by `db_table_create()` has zero rows in all six tables.
 
 These checks cover only the social-media database. To inspect `server_log` in the other database, use the [read-only log inspection example](#read-only-log-inspection). The schema initializer creates that table but does not insert request logs.
 
@@ -1382,7 +1421,7 @@ PY
 | --- | --- |
 | Running a `createrecords/` support script, an API helper, or `log/writeserverlog.py` produces no output | These files only define functions. Import and call the relevant function, or run `uv run --locked createdummyrecords.py` for the full generation pipeline. |
 | `createdummyrecords.py` finishes but no HTTP server is listening | Expected: generation and serving are separate. Inspect generation output and validate the databases, then start Flask with `uv run --locked app.py`. |
-| `createdummyrecords.py` takes a long time | Argon2 hashing and large reaction targets can be expensive, especially near the full pair count. Use the smaller trial counts on the generator command; starting `app.py` alone does not run generation. |
+| `createdummyrecords.py` takes a long time | Argon2 hashing, large reaction targets, and comment volume can be expensive, especially near the full reaction-pair count. Without configuration the script requests 10,000,000 comments, not the example's 1,000,000. Use all five smaller trial counts on the generator command; starting `app.py` alone does not run generation. |
 | The generator prints errors followed by `SUCCESS - Dummy Records Created Successfully`, or exits normally despite errors | The script continues after errors and prints its final line unconditionally. Check every stage's output and validate table counts and integrity. The separate-dataset example stops on the first error. |
 | Changing `.env` or setting count variables on `app.py` does not change the dataset | Expected: only `createdummyrecords.py` reads generation counts. Back up both databases, stop the server, and run the generator with the desired counts before restarting the API. |
 | `GET /` returns host details rather than generated records | Expected: it returns a welcome `message` and `system_info` for the server machine. Use `GET /database` for table counts, `GET /api/users` for user details, `GET /api/posts` for post details, or the SQLite inspection/export examples for other records. |
@@ -1422,8 +1461,12 @@ PY
 | `--help` or `--dry-run` unexpectedly runs generation or starts Flask | Neither script interprets those flags. On `createdummyrecords.py` they still allow destructive generation; on `app.py` they still start the server. Use the separate-dataset example for a non-destructive trial. |
 | `from createdummyrecords import create_dummy_records` raises `ImportError` | The current file is a main-block script, not a module exposing that function. Execute `uv run --locked createdummyrecords.py`, or call the six support functions as in the separate-dataset example. |
 | `db_table_create()` reports a missing `log_database_file_path` argument | The initializer now requires both `dummy_database_file_path` and `log_database_file_path`. Create both parent directories before calling it. |
-| `server_log` has no new rows despite HTTP responses | The route ignores returned logging errors. Check that the configured log file contains `server_log` and is writable. Only explicitly handled GET responses are logged successfully; automatic `HEAD` logging violates the method check, while Flask-generated `404`, `405`, and `OPTIONS` responses bypass the handlers. |
+| `server_log` has no new rows despite HTTP responses | The route ignores returned logging errors. Check that the configured log file contains `server_log`, has all current columns (including both header columns and `response_size_in_bytes`), and is writable. Only explicitly handled GET responses are logged successfully; automatic `HEAD` logging violates the method check, while Flask-generated `404`, `405`, and `OPTIONS` responses bypass the handlers. |
+| GET requests stop producing log rows after a `HEAD` request or another failed log insert | A failed insert can leave the logger's SQLite connection holding a write lock; later logging errors are silently ignored. See [logging limitations](#retention-and-limitations). Stop and restart the server process to release its connections, and check for other database writers if the lock persists. This does not require destructive regeneration. |
 | `write_server_log()` returns `None` | Expected on success. Check for a non-`None` error dictionary rather than reading a success `status` field. |
+| A direct `write_server_log()` call reports missing header or size arguments | Pass all nine arguments, including JSON strings for `request_http_headers` and `response_http_headers`, plus `response_size_in_bytes`. The helper has no defaults; use the [direct logging example](#read-only-log-inspection). |
+| Logging returns `table server_log has no column named request_http_headers`, `response_http_headers`, or `response_size_in_bytes` | The old log schema has not been migrated. Back up the file and add only the missing columns as described in [log compatibility](#compatibility-with-older-log-databases). Restarting Flask or calling `db_table_create()` does not alter existing tables; destructive regeneration deletes both databases. |
+| Logged headers appear as strings rather than dictionaries, or response size differs from character count | Headers are stored as JSON text; decode them with `json.loads()`. Size is the serialized response body's byte length, excluding HTTP headers, not its character count or number of returned records. |
 | Direct logging returns `no such table: server_log` | Initialize the log database with `db_table_create(dummy_database_file_path=..., log_database_file_path=...)` first. The logger does not create tables, and a missing file can be created empty before the insert fails. |
 | Old request logs disappear | Running `createdummyrecords.py` resets `log/ServerLog.db` along with the dataset. Restarting only `app.py` preserves them; check whether generation was run again or a different working directory selected another file. |
 | `comments` is empty | Starting `app.py` does not insert comments. After generation, check `COMMENTS_COUNT` and every stage's console output; with a positive count, a successful full run generates comments. |
@@ -1457,7 +1500,7 @@ PY
 | `ModuleNotFoundError` for Flask, Faker, dotenv, Argon2, psutil, or pycountry | Run `uv sync --locked`, then execute through `uv run` from the repository root. A missing `pycountry` import is a `Users-Generator` error at step `"1"`, not a per-profile `'Unknown'` fallback. |
 | Python version cannot satisfy the project | Install the selected interpreter with `uv python install 3.15`; the project declares Python `>=3.15`. |
 | Generated-column schema creation fails on an old SQLite build | Inspect `sqlite3.sqlite_version` and use SQLite 3.31.0 or newer. |
-| `ZoneInfoNotFoundError` for `Asia/Kolkata` | Install IANA time-zone data for the system or supply the Python `tzdata` package. It is not an unconditional project dependency; the lockfile includes it through Faker only on Windows. |
+| `ZoneInfoNotFoundError` for `Asia/Kolkata` | Record generation and request logging both require IANA time-zone data. Install it for the system or supply the Python `tzdata` package. It is not an unconditional project dependency; the lockfile includes it through Faker only on Windows. Missing data can also cause silently ignored logging failures during API requests. |
 
 ## Security, performance, and operational considerations
 
@@ -1466,7 +1509,7 @@ PY
 - **Development data only:** fictional records and demo password hashes are not a production account system. The account generator's password input is the user ID, not an independently chosen secret.
 - **No authentication or authorization:** none of the five Flask endpoints has a login flow, permission layer, or visibility enforcement. `/database` exposes table counts; `/api/users` exposes 16 fields including user IDs, emails, verification/account status, names, usernames, birth-date components and formatted dates, addresses, cities, countries/codes, and bios; `/api/profile` exposes names, all authored posts, counts of reactions/comments made by the user, and followed-user names; and `/api/posts` exposes author names, titles, and bodies regardless of visibility. Both post-returning endpoints can expose private/followers-only posts. Accounts with `'suspended'` or `'deleted'` status are not excluded. No endpoint returns password hashes or record timestamps; restrict access if you point the helpers at non-synthetic data. Fixed response fields, a response limit, or possession of a user ID are not access-control policies.
 - **Host information is public to callers:** `/` exposes the server's CPU count, total memory, root-filesystem capacity, and OS platform string without authentication.
-- **Request logs contain client metadata:** `ServerLog.db` stores client IP addresses and encoded query parameters without encryption, redaction, or per-row expiration. Logs accumulate across server restarts without a retention limit; a successful generator reset removes the entire file. Keep secrets out of URLs, back up logs before regeneration if needed, and apply your own access and retention policy.
+- **Request logs can contain credentials:** `ServerLog.db` stores client IP addresses, encoded query parameters, request/response headers, and response-body sizes without encryption, redaction, or per-row expiration. Header snapshots can include authorization tokens and cookies when present; do not send real credentials to this development API. Logs accumulate across server restarts without a retention limit; a successful generator reset removes the entire file. Keep secrets out of URLs, back up logs before regeneration if needed, and apply your own access and retention policy.
 - **Development server only:** `app.py` enables Flask debug mode and binds to `0.0.0.0:5000`. Do not expose its debugger or development server to untrusted networks or use this configuration in production.
 - **Local storage:** SQLite files and backups are not encrypted by this application. Git ignore rules prevent routine tracking, not local access or accidental disclosure.
 - **Declared versus enforced relationships:** enable `PRAGMA foreign_keys = ON` on every relevant connection in any future integration that needs referential integrity. Setting it once in a separate SQLite shell does not change the application's connections.
@@ -1474,14 +1517,14 @@ PY
 
 ### Performance and reproducibility
 
-- **Reaction volume is configurable:** for `U` users, `P` posts, and non-negative `L = LIKES_COUNT`, the active reaction generator inserts `min(L, U × P)` rows on a fresh database. The example's 10,000 users and 200,000 posts allow 2,000,000,000 unique pairs, but its target inserts 10,000,000 reactions. The smaller script fallbacks allow 100,000,000 pairs and target 1,000,000 reactions. Requesting the full matrix still scales multiplicatively.
+- **Reaction volume is configurable:** for `U` users, `P` posts, and non-negative `L = LIKES_COUNT`, the active reaction generator inserts `min(L, U × P)` rows on a fresh database. Both the example and script fallbacks use 10,000 users and 200,000 posts, allowing 2,000,000,000 unique pairs. The example targets 10,000,000 reactions; the fallbacks target 1,000,000. Requesting the full matrix still scales multiplicatively.
 - **Random pair rejection adds overhead:** reaction generation keeps an in-memory set proportional to the inserted target and retries duplicate samples. The closer the target is to all `N = U × P` possible pairs, the harder it is to sample unseen pairs. Collecting the full matrix takes approximately `N log N` draws in expectation; use a smaller `LIKES_COUNT` to limit density and cost.
 - **Argon2 is intentionally resource-intensive:** each generated account hash uses roughly 64 MiB of configured Argon2 working memory, along with the configured time cost and parallelism.
 - **Follow attempts are not an exact target:** duplicates consume the attempt budget, and rebuilding the non-self candidate list on each attempt adds work proportional to the user count. Large budgets do not guarantee a complete follow graph.
-- **Comments scale with the requested count:** comment generation performs one insert per requested row. It does not deduplicate user–post pairs or guarantee an even distribution across posts.
+- **Comments scale with the requested count:** comment generation performs one insert per requested row. The script fallback requests 10,000,000 comments, ten times the example's 1,000,000; omitting `.env` does not reduce the workload to a small trial. It does not deduplicate user–post pairs or guarantee an even distribution across posts.
 - **Table counts are queried on demand:** `/database` runs six `SELECT COUNT(*)` queries per request, without caching. It does not load full records into the response, but counting large tables still adds database work.
 - **System information is collected on demand:** `/` calls `psutil` for CPU, RAM, and root-filesystem totals on each request rather than serving a cached snapshot.
-- **Request logging adds synchronous writes:** explicitly handled responses wait for a separate SQLite insert/commit attempt before returning. Log growth is unbounded across server restarts; the file is removed by a successful generator reset. Returned logging errors are ignored by the application; this is not a durable audit trail.
+- **Request logging adds synchronous work:** explicitly handled responses serialize both header dictionaries, measure body bytes, and wait for a separate SQLite insert/commit attempt before returning. Header text adds storage per row; log growth is unbounded across server restarts, and the file is removed by a successful generator reset. Returned logging errors, including old-schema insertion failures, are ignored by the application. Failed inserts can retain write locks and cause later logging attempts to wait for SQLite's lock timeout before failing; this is not a durable audit trail.
 - **User details have a configurable but uncapped limit:** `/api/users` applies SQL `LIMIT ?` and defaults to 10 rows, then builds the selected response list on each request. There is no maximum limit, offset/page/cursor pagination, or caching. Negative limits fetch all matching rows, and large positive limits can still increase memory usage and response size substantially.
 - **HTTP user fields are fixed:** `/api/users?fields=...` is ignored and does not reduce payload or query work. A direct helper call with `requested_fields` selects response keys only after fetching and constructing all 16 detail values; it does not reduce row count or provide database-level column projection.
 - **Post details have a configurable but uncapped limit:** `/api/posts` defaults to 10 rows and builds a joined author/title/body list on each request. Negative limits fetch all matching posts, and large positive limits can produce substantial payloads because generated bodies contain several paragraphs. There is no field selection, pagination, explicit ordering, or caching.
@@ -1502,7 +1545,7 @@ Call `post_route_function(database_file_path="database/sample_social_media.db", 
 
 Call `profile_route_function(database_file_path="database/sample_social_media.db", user_id=...)` with a user ID obtained from the sample database to check its six-field activity dictionary in `message`, not a list. Compare `posts` with that user's authored posts, `total_likes` with all their reaction rows including dislikes, `total_comments` with comments they made, and `following` with names reached through their `follower_user_id` rows. A user with no posts should retain their name and return `posts: []`. Try a known-unmatched ID or an empty string to check `Unknown` names, empty lists, and zero counts in a consistent generated dataset; the HTTP route alone rejects missing/empty `userid`. For HTTP checks after application startup, verify matching and unmatched responses, missing/empty `userid` returning `400`, ignored `fields`/`records`, no list truncation, and a corresponding request-log row for each handled GET. Use current IDs from the application database rather than IDs from the separate sample.
 
-Call `home_route_function()` directly to verify the welcome message and `system_info` without generating data. To test logging, use the [direct logging example](#read-only-log-inspection) with `log/sample_server_log.db`, check that it returns `None`, and inspect that sample file with the read-only log query. Direct API helper calls do not log requests; logging is performed by `app.py`'s route handlers.
+Call `home_route_function()` directly to verify the welcome message and `system_info` without generating data. To test logging, use the [direct logging example](#read-only-log-inspection) with `log/sample_server_log.db`, supply both serialized header dictionaries and the body byte count, check that it returns `None`, and inspect that sample file with the read-only log query. Confirm the three new columns with `PRAGMA table_info(server_log)`, decode the header text with `json.loads()`, and compare the stored size to `len(response_body)`. For HTTP checks, verify that logged request headers include an illustrative custom header and that logged response size matches the response body's bytes for successful and handled error responses. Direct API helper calls do not log requests; logging is performed by `app.py`'s route handlers.
 
 Known implementation limitations include:
 

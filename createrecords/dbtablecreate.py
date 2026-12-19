@@ -21,9 +21,12 @@ def db_table_create(dummy_database_file_path: str, log_database_file_path: str) 
             CREATE TABLE IF NOT EXISTS server_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 method TEXT NOT NULL CHECK (method IN ('GET', 'POST')),
+                request_http_headers TEXT NOT NULL DEFAULT '{}',
                 endpoint TEXT NOT NULL,
                 parameter TEXT NOT NULL,
                 status_code INTEGER NOT NULL CHECK (status_code IN (200, 400, 500)),
+                response_http_headers TEXT NOT NULL DEFAULT '{}',
+                response_size_in_bytes INTEGER NOT NULL DEFAULT 0,
                 client_ip TEXT NOT NULL,
                 row_inserted_at TEXT NOT NULL
             )

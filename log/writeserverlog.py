@@ -1,5 +1,5 @@
 # Define "write_server_log" Function
-def write_server_log(log_database_file_path: str, request_method: str, request_path: str, request_parameter: str, response_status_code: int, client_ip: str) -> dict[str, str] | None:
+def write_server_log(log_database_file_path: str, request_method: str, request_http_headers: str, request_path: str, request_parameter: str, response_status_code: int, response_http_headers: str, response_size_in_bytes: int, client_ip: str) -> dict[str, str] | None:
     # Importing Python Modules:S1
     try:
         from pathlib import Path
@@ -23,13 +23,16 @@ def write_server_log(log_database_file_path: str, request_method: str, request_p
         log_db_cursor.execute('''
             INSERT INTO server_log (
                 method,
+                request_http_headers,
                 endpoint,
                 parameter,
                 status_code,
+                response_http_headers,
+                response_size_in_bytes,
                 client_ip,
                 row_inserted_at
-            ) VALUES (?, ?, ?, ?, ?, ?)
-        ''', (request_method, request_path, request_parameter, response_status_code, client_ip, current_timestamp))
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (request_method, request_http_headers, request_path, request_parameter, response_status_code, response_http_headers, int(response_size_in_bytes), client_ip, current_timestamp))
         log_db_connection.commit()
         log_db_connection.close()
     except Exception as error:
