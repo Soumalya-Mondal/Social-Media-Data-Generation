@@ -6,7 +6,10 @@
           {
             "city": "Nong Khai",
             "city_code": "TH-43",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Frederick Fitzpatrick"
+            ]
           }
         ],
         "country": "Angola",
@@ -18,7 +21,10 @@
           {
             "city": "Kiambu",
             "city_code": "KE-13",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Glenn Hubbard"
+            ]
           }
         ],
         "country": "Antigua and Barbuda",
@@ -30,7 +36,10 @@
           {
             "city": "\u015eamax\u0131",
             "city_code": "AZ-SMI",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jennifer Ferguson"
+            ]
           }
         ],
         "country": "Austria",
@@ -42,7 +51,10 @@
           {
             "city": "Ayeyarwady",
             "city_code": "MM-07",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "John Lamb"
+            ]
           }
         ],
         "country": "Bahrain",
@@ -54,7 +66,10 @@
           {
             "city": "Belize",
             "city_code": "BZ-BZ",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Erin Stanley"
+            ]
           }
         ],
         "country": "Bahamas",
@@ -66,7 +81,10 @@
           {
             "city": "Kalasin",
             "city_code": "TH-46",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Chelsea Hill"
+            ]
           }
         ],
         "country": "Belize",
@@ -78,7 +96,10 @@
           {
             "city": "Causeway Coast and Glens",
             "city_code": "GB-CCG",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Brandon Martinez"
+            ]
           }
         ],
         "country": "Brunei Darussalam",
@@ -90,7 +111,10 @@
           {
             "city": "Mellie\u0127a",
             "city_code": "MT-30",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Marcus Morgan"
+            ]
           }
         ],
         "country": "Botswana",
@@ -102,7 +126,10 @@
           {
             "city": "Omusati",
             "city_code": "NA-OS",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Destiny Burnett"
+            ]
           }
         ],
         "country": "Central African Republic",
@@ -114,7 +141,10 @@
           {
             "city": "Radovi\u0161",
             "city_code": "MK-409",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jose Chandler"
+            ]
           }
         ],
         "country": "Switzerland",
@@ -126,12 +156,18 @@
           {
             "city": "Kurunegala",
             "city_code": "LK-61",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Douglas Stone"
+            ]
           },
           {
             "city": "Tacna",
             "city_code": "PE-TAC",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Logan Randall"
+            ]
           }
         ],
         "country": "Cameroon",
@@ -143,7 +179,10 @@
           {
             "city": "Capiz",
             "city_code": "PH-CAP",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Kylie Gutierrez"
+            ]
           }
         ],
         "country": "Congo",
@@ -155,7 +194,10 @@
           {
             "city": "Guria",
             "city_code": "GE-GU",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Timothy Daniels"
+            ]
           }
         ],
         "country": "Christmas Island",
@@ -167,7 +209,10 @@
           {
             "city": "Sironko",
             "city_code": "UG-215",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Deanna Brown"
+            ]
           }
         ],
         "country": "Czech Republic",
@@ -179,7 +224,10 @@
           {
             "city": "Tapoa",
             "city_code": "BF-TAP",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Michael Carr"
+            ]
           }
         ],
         "country": "Germany",
@@ -191,12 +239,18 @@
           {
             "city": "Noord-Holland",
             "city_code": "NL-NH",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Charles Lowe"
+            ]
           },
           {
             "city": "Caazap\u00e1",
             "city_code": "PY-6",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Tina Wilkins"
+            ]
           }
         ],
         "country": "Ethiopia",
@@ -208,12 +262,18 @@
           {
             "city": "Barnet",
             "city_code": "GB-BNE",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Kelli Rios"
+            ]
           },
           {
             "city": "Kriva Palanka",
             "city_code": "MK-702",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Nicholas Sanchez"
+            ]
           }
         ],
         "country": "Fiji",
@@ -225,7 +285,10 @@
           {
             "city": "Buikwe",
             "city_code": "UG-117",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Katrina Anderson"
+            ]
           }
         ],
         "country": "Falkland Islands (Malvinas)",
@@ -237,7 +300,10 @@
           {
             "city": "Magdalena",
             "city_code": "CO-MAG",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Danielle Gonzalez"
+            ]
           }
         ],
         "country": "Faroe Islands",
@@ -249,12 +315,18 @@
           {
             "city": "Mountain Province",
             "city_code": "PH-MOU",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "George Griffin"
+            ]
           },
           {
             "city": "Dornava",
             "city_code": "SI-024",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Julia Beck"
+            ]
           }
         ],
         "country": "United Kingdom",
@@ -266,7 +338,10 @@
           {
             "city": "Hauts-Bassins",
             "city_code": "BF-09",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Paula Harris"
+            ]
           }
         ],
         "country": "Guernsey",
@@ -278,7 +353,10 @@
           {
             "city": "Ekiti",
             "city_code": "NG-EK",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Emily Ramirez"
+            ]
           }
         ],
         "country": "Gibraltar",
@@ -290,7 +368,10 @@
           {
             "city": "Tasman",
             "city_code": "NZ-TAS",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jenny Ferrell"
+            ]
           }
         ],
         "country": "Guadeloupe",
@@ -302,7 +383,10 @@
           {
             "city": "Selibe Phikwe",
             "city_code": "BW-SP",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Joann Thompson"
+            ]
           }
         ],
         "country": "Greenland",
@@ -314,7 +398,10 @@
           {
             "city": "Santa Cruz",
             "city_code": "AR-Z",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Joseph Holmes"
+            ]
           }
         ],
         "country": "Honduras",
@@ -326,7 +413,10 @@
           {
             "city": "Narail",
             "city_code": "BD-43",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Sherri Fisher"
+            ]
           }
         ],
         "country": "Indonesia",
@@ -338,12 +428,18 @@
           {
             "city": "Dib\u00ebr",
             "city_code": "AL-09",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Tommy Vincent"
+            ]
           },
           {
             "city": "Bono",
             "city_code": "GH-BO",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Joshua Hancock"
+            ]
           }
         ],
         "country": "India",
@@ -355,12 +451,18 @@
           {
             "city": "Ptuj",
             "city_code": "SI-096",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Mary Martinez"
+            ]
           },
           {
             "city": "Phangnga",
             "city_code": "TH-82",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Kenneth Phillips"
+            ]
           }
         ],
         "country": "Iran",
@@ -372,7 +474,10 @@
           {
             "city": "Port of Spain",
             "city_code": "TT-POS",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Ellen Sharp"
+            ]
           }
         ],
         "country": "Iraq",
@@ -384,12 +489,18 @@
           {
             "city": "Yambol",
             "city_code": "BG-28",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Barbara Hartman"
+            ]
           },
           {
             "city": "Tartu",
             "city_code": "EE-796",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jennifer Ford"
+            ]
           }
         ],
         "country": "Iceland",
@@ -401,7 +512,10 @@
           {
             "city": "Saint Philip",
             "city_code": "BB-10",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Katelyn Brooks"
+            ]
           }
         ],
         "country": "Israel",
@@ -413,7 +527,10 @@
           {
             "city": "Xais\u00f4mboun",
             "city_code": "LA-XS",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Sue Patterson"
+            ]
           }
         ],
         "country": "Italy",
@@ -425,7 +542,10 @@
           {
             "city": "Matera",
             "city_code": "IT-MT",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Nicole Villarreal"
+            ]
           }
         ],
         "country": "Jamaica",
@@ -437,7 +557,10 @@
           {
             "city": "T\u00e9lim\u00e9l\u00e9",
             "city_code": "GN-TE",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Steven Stephens"
+            ]
           }
         ],
         "country": "Kazakhstan",
@@ -449,7 +572,10 @@
           {
             "city": "Santiago",
             "city_code": "DO-25",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Monique Riley"
+            ]
           }
         ],
         "country": "Kyrgyz Republic",
@@ -461,7 +587,10 @@
           {
             "city": "Kalkara",
             "city_code": "MT-21",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Matthew Garrison"
+            ]
           }
         ],
         "country": "Saint Kitts and Nevis",
@@ -473,12 +602,18 @@
           {
             "city": "Bedford",
             "city_code": "GB-BDF",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jessica Long"
+            ]
           },
           {
             "city": "\u010cu\u010der-Sandevo",
             "city_code": "MK-816",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Matthew Holden"
+            ]
           }
         ],
         "country": "Kuwait",
@@ -490,7 +625,10 @@
           {
             "city": "Upper River",
             "city_code": "GM-U",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Pedro Martin"
+            ]
           }
         ],
         "country": "Lao People's Democratic Republic",
@@ -502,7 +640,10 @@
           {
             "city": "La Rioja",
             "city_code": "ES-RI",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Stephanie Graham"
+            ]
           }
         ],
         "country": "Liberia",
@@ -514,12 +655,18 @@
           {
             "city": "Laghm\u0101n",
             "city_code": "AF-LAG",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Alexis Walker"
+            ]
           },
           {
             "city": "Siem Reab",
             "city_code": "KH-17",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Tony Bender"
+            ]
           }
         ],
         "country": "Latvia",
@@ -531,7 +678,10 @@
           {
             "city": "Cabinda",
             "city_code": "AO-CAB",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Rachel Clay"
+            ]
           }
         ],
         "country": "Macao",
@@ -543,7 +693,10 @@
           {
             "city": "Set\u00fabal",
             "city_code": "PT-15",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Mark Harris"
+            ]
           }
         ],
         "country": "Morocco",
@@ -555,7 +708,10 @@
           {
             "city": "Ji\u010d\u00edn",
             "city_code": "CZ-522",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Matthew Fitzgerald"
+            ]
           }
         ],
         "country": "Monaco",
@@ -567,7 +723,10 @@
           {
             "city": "Gopalganj",
             "city_code": "BD-17",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Laura Gonzalez"
+            ]
           }
         ],
         "country": "Madagascar",
@@ -579,7 +738,10 @@
           {
             "city": "Kaldrananeshreppur",
             "city_code": "IS-KAL",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Austin Rose"
+            ]
           }
         ],
         "country": "Marshall Islands",
@@ -591,17 +753,26 @@
           {
             "city": "Obwalden",
             "city_code": "CH-OW",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Kevin Smith"
+            ]
           },
           {
             "city": "Uusimaa",
             "city_code": "FI-18",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Gary Snyder"
+            ]
           },
           {
             "city": "Xiangkhouang",
             "city_code": "LA-XI",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Robert Fischer"
+            ]
           }
         ],
         "country": "Malta",
@@ -613,12 +784,18 @@
           {
             "city": "Banwa",
             "city_code": "BF-BAN",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Aaron Wilson"
+            ]
           },
           {
             "city": "Taraclia",
             "city_code": "MD-TA",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Angela Brown"
+            ]
           }
         ],
         "country": "Mongolia",
@@ -630,7 +807,10 @@
           {
             "city": "Mary",
             "city_code": "TM-M",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Joe Singh"
+            ]
           }
         ],
         "country": "Northern Mariana Islands",
@@ -642,7 +822,10 @@
           {
             "city": "Aug\u0161daugavas novads",
             "city_code": "LV-111",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "James George"
+            ]
           }
         ],
         "country": "Mozambique",
@@ -654,12 +837,18 @@
           {
             "city": "Encamp",
             "city_code": "AD-03",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Kimberly Willis"
+            ]
           },
           {
             "city": "Xorazm",
             "city_code": "UZ-XO",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Eric Mckenzie"
+            ]
           }
         ],
         "country": "Montserrat",
@@ -671,7 +860,10 @@
           {
             "city": "Ayeyarwady",
             "city_code": "MM-07",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Maria Clark"
+            ]
           }
         ],
         "country": "Malawi",
@@ -683,7 +875,10 @@
           {
             "city": "Mersin",
             "city_code": "TR-33",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Krystal Lee"
+            ]
           }
         ],
         "country": "Malaysia",
@@ -695,12 +890,18 @@
           {
             "city": "Kose",
             "city_code": "EE-338",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Shelby Carson"
+            ]
           },
           {
             "city": "Sassari",
             "city_code": "IT-SS",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Arthur Lopez"
+            ]
           }
         ],
         "country": "Namibia",
@@ -712,12 +913,18 @@
           {
             "city": "Cova Lima",
             "city_code": "TL-CO",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Tracey Dodson"
+            ]
           },
           {
             "city": "Bushenyi",
             "city_code": "UG-402",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Michael King"
+            ]
           }
         ],
         "country": "Niger",
@@ -729,7 +936,10 @@
           {
             "city": "El Seibo",
             "city_code": "DO-08",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Tyler Brown"
+            ]
           }
         ],
         "country": "Nigeria",
@@ -741,7 +951,10 @@
           {
             "city": "Doncaster",
             "city_code": "GB-DNC",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Penny Davis"
+            ]
           }
         ],
         "country": "Nepal",
@@ -753,7 +966,10 @@
           {
             "city": "\u2018Amr\u0101n",
             "city_code": "YE-AM",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Andrew Harper"
+            ]
           }
         ],
         "country": "Peru",
@@ -765,7 +981,10 @@
           {
             "city": "Haringey",
             "city_code": "GB-HRY",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Rebecca Lee"
+            ]
           }
         ],
         "country": "Philippines",
@@ -777,7 +996,10 @@
           {
             "city": "W\u0101d\u012b ash Sh\u0101\u0163i\u2019",
             "city_code": "LY-WS",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Lonnie Wood"
+            ]
           }
         ],
         "country": "Papua New Guinea",
@@ -789,7 +1011,10 @@
           {
             "city": "Chongqing Shi",
             "city_code": "CN-CQ",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Aaron Moore"
+            ]
           }
         ],
         "country": "Portugal",
@@ -801,7 +1026,10 @@
           {
             "city": "Saint Paul's Bay",
             "city_code": "MT-51",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Dawn Kramer"
+            ]
           }
         ],
         "country": "Qatar",
@@ -813,7 +1041,10 @@
           {
             "city": "Canarias",
             "city_code": "ES-CN",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Dawn Walker"
+            ]
           }
         ],
         "country": "Rwanda",
@@ -825,7 +1056,10 @@
           {
             "city": "Shkod\u00ebr",
             "city_code": "AL-10",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Shane Dunn"
+            ]
           }
         ],
         "country": "Saudi Arabia",
@@ -837,7 +1071,10 @@
           {
             "city": "East Ayrshire",
             "city_code": "GB-EAY",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Miguel Newman"
+            ]
           }
         ],
         "country": "Sudan",
@@ -849,7 +1086,10 @@
           {
             "city": "Ontario",
             "city_code": "CA-ON",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jessica Lawrence"
+            ]
           }
         ],
         "country": "Senegal",
@@ -861,7 +1101,10 @@
           {
             "city": "\u015eirvan",
             "city_code": "AZ-SR",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Daniel Garcia"
+            ]
           }
         ],
         "country": "Singapore",
@@ -873,7 +1116,10 @@
           {
             "city": "Praha-v\u00fdchod",
             "city_code": "CZ-209",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Colin Cox"
+            ]
           }
         ],
         "country": "Sierra Leone",
@@ -885,7 +1131,10 @@
           {
             "city": "Beyl\u0259qan",
             "city_code": "AZ-BEY",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Lisa Nelson"
+            ]
           }
         ],
         "country": "San Marino",
@@ -897,7 +1146,10 @@
           {
             "city": "Quthing",
             "city_code": "LS-G",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Amanda Swanson"
+            ]
           }
         ],
         "country": "Seychelles",
@@ -909,7 +1161,10 @@
           {
             "city": "New Hampshire",
             "city_code": "US-NH",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Robert Landry"
+            ]
           }
         ],
         "country": "Turks and Caicos Islands",
@@ -921,12 +1176,18 @@
           {
             "city": "Tacna",
             "city_code": "PE-TAC",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Kelsey House"
+            ]
           },
           {
             "city": "Mont Buxton",
             "city_code": "SC-17",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Victoria Miles"
+            ]
           }
         ],
         "country": "Chad",
@@ -938,7 +1199,10 @@
           {
             "city": "Stockport",
             "city_code": "GB-SKP",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Adrian Mcknight"
+            ]
           }
         ],
         "country": "Togo",
@@ -950,7 +1214,10 @@
           {
             "city": "Al A\u1e29mad\u012b",
             "city_code": "KW-AH",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "David Norton"
+            ]
           }
         ],
         "country": "Tajikistan",
@@ -962,7 +1229,10 @@
           {
             "city": "Attard",
             "city_code": "MT-01",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jenna Schmidt"
+            ]
           }
         ],
         "country": "Timor-Leste",
@@ -974,7 +1244,10 @@
           {
             "city": "Krivoga\u0161tani",
             "city_code": "MK-504",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Holly Powell"
+            ]
           }
         ],
         "country": "Tunisia",
@@ -986,7 +1259,10 @@
           {
             "city": "Olaines novads",
             "city_code": "LV-068",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Dillon Maldonado"
+            ]
           }
         ],
         "country": "Taiwan",
@@ -998,7 +1274,10 @@
           {
             "city": "Ma\u2018\u0101n",
             "city_code": "JO-MN",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Carla Christian"
+            ]
           }
         ],
         "country": "Tanzania",
@@ -1010,7 +1289,10 @@
           {
             "city": "Forl\u00ec-Cesena",
             "city_code": "IT-FC",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Bradley Hansen"
+            ]
           }
         ],
         "country": "Uganda",
@@ -1022,7 +1304,10 @@
           {
             "city": "\u0160tore",
             "city_code": "SI-127",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Jonathan Singh"
+            ]
           }
         ],
         "country": "Uruguay",
@@ -1034,7 +1319,10 @@
           {
             "city": "Matam",
             "city_code": "SN-MT",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Carol Vazquez"
+            ]
           }
         ],
         "country": "United States of America",
@@ -1046,12 +1334,18 @@
           {
             "city": "Chernihivska oblast",
             "city_code": "UA-74",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Michael Mejia"
+            ]
           },
           {
             "city": "Lusaka",
             "city_code": "ZM-09",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Tami Garcia"
+            ]
           }
         ],
         "country": "Venezuela",
@@ -1063,7 +1357,10 @@
           {
             "city": "Gu\u00e9ra",
             "city_code": "TD-GR",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "Pamela Wells"
+            ]
           }
         ],
         "country": "Vanuatu",
@@ -1075,7 +1372,10 @@
           {
             "city": "Matam",
             "city_code": "SN-MT",
-            "user_counts": 1
+            "user_counts": 1,
+            "user_names": [
+              "William Acosta"
+            ]
           }
         ],
         "country": "Yemen",

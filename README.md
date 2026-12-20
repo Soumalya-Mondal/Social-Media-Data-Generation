@@ -60,7 +60,7 @@ The codebase has four responsibilities:
 | --- | --- | --- |
 | `GET` | `/` | `{"message": "Welcome To Social Media Data Generation API"}` |
 | `GET` | `/health` | `{"system_info": {...}}` with host OS, architecture, CPU, memory, and storage information |
-| `GET` | `/dashboard` | `{"records": {"user_counts": ..., "post_counts": ..., "country_users": [...]}}` with nested `city_users` per country |
+| `GET` | `/dashboard` | `{"records": {"user_counts": ..., "post_counts": ..., "country_users": [...]}}` with nested `city_users` per country, including profile counts and `user_names` lists |
 | `GET` | `/databasedetails` | `{"records": {"user_details": [...]}}` with a full three-section profile for every account in `users` |
 | `GET` | `/api/profile?userid=<user-id>` | `{"user_details": {...}}` with eleven fields: names, bio, location codes, and six activity/follow counts |
 | `GET` | `/api/fulluserprofile?userid=<user-id>` | `{"user_details": {"user_profile_details": {...}, "user_follow_details": {...}, "user_posts_details": {...}}}` with account data, follow identities, posts, comments, and reaction identities/counts |
@@ -71,7 +71,7 @@ The codebase has four responsibilities:
 
 **Full user profiles:** `/api/fulluserprofile` is a separate endpoint, not an alias or replacement for `/api/profile`. Both use `userid` and wrap their results in `user_details`, but full-profile responses contain three nested sections rather than the compact eleven-field summary. Full profiles expose account email, username, formatted birth date, address, verification as a JSON Boolean, account status, location names/codes, the account's own user ID, and followed/following/reacting-user IDs and display names. They also include post visibility and nested comment reactions. `/databasedetails` provides the same per-user shape for every account under `records.user_details`. See [Full-profile lookup](#full-profile-lookup) and [Database-wide user details](#database-wide-user-details) for exact keys and limitations.
 
-`/api/profile`, `/api/userposts`, and `/api/post` omit user/post/comment IDs and activity ID lists; `/api/fulluserprofile` and `/databasedetails` are the exceptions for **user identities**, not post or comment IDs. No endpoint returns post IDs, comment IDs, password hashes, or row timestamps. Obtain user IDs from `records.user_details[].user_profile_details.user_id` on `/databasedetails` for accounts with matching profiles, or use SQLite for a smaller lookup. Post IDs require SQLite. `/api/profile` exposes location codes as `country_code`/`city_code`; full profiles retain `user_country_code`/`user_city_code` and add their names; `/dashboard` includes both codes in its nested grouping.
+`/api/profile`, `/api/userposts`, and `/api/post` omit user/post/comment IDs and activity ID lists; `/api/fulluserprofile` and `/databasedetails` are the exceptions for **user IDs**, not post or comment IDs. No endpoint returns post IDs, comment IDs, password hashes, or row timestamps. Obtain user IDs from `records.user_details[].user_profile_details.user_id` on `/databasedetails` for accounts with matching profiles, or use SQLite for a smaller lookup. Post IDs require SQLite. `/api/profile` exposes location codes as `country_code`/`city_code`; full profiles retain `user_country_code`/`user_city_code` and add their names; `/dashboard` includes both codes and title-cased first/last display names in its nested location grouping, but no user IDs or generated usernames.
 
 ### Generation pipeline
 
@@ -134,7 +134,7 @@ Social-Media-Data-Generation/
 ├── apiendpoint/
 │   ├── homeroute.py                 # Welcome message for GET /
 │   ├── healthroute.py               # Host information for GET /health
-│   ├── dashboardroute.py            # Account/post totals and country/subdivision grouping
+│   ├── dashboardroute.py            # Account/post totals and location counts/display-name lists
 │   ├── databasedetailsroute.py      # Full user details for every account
 │   ├── profileroute.py              # Names, bio, location codes, and activity/follow counts
 │   ├── fulluserprofileroute.py      # Account/follow details and nested posts/comments/reactions
@@ -194,7 +194,7 @@ The support directories have no `__init__.py` files and are imported as namespac
 | `createrecords.commentlikesgeneration` | `comment_likes_generator(database_file_path: str, comment_likes_count: int)` | Insert a capped target of new unique comment reactions |
 | `apiendpoint.homeroute` | `home_route_function()` | Return the welcome message and internal metadata |
 | `apiendpoint.healthroute` | `health_route_function()` | Return a host-information dictionary in `message` |
-| `apiendpoint.dashboardroute` | `dashboard_route_function(dummy_database_file_path: str)` | Return account/post totals and nested country/subdivision profile counts |
+| `apiendpoint.dashboardroute` | `dashboard_route_function(dummy_database_file_path: str)` | Return account/post totals and nested country/subdivision profile counts and display-name lists |
 | `apiendpoint.databasedetailsroute` | `database_details_route_function(database_file_path: str)` | Return full user details for every account under helper `message["records"]["user_details"]` |
 | `apiendpoint.profileroute` | `profile_route_function(database_file_path: str, user_id: str)` | Return eleven profile fields with bio and activity/follow counts |
 | `apiendpoint.fulluserprofileroute` | `full_user_profile_route_function(database_file_path: str, user_id: str)` | Return nested account, follow, and authored-post details with comments and reaction identities/counts |
@@ -485,6 +485,7 @@ No range validation is implemented. For an error-free full pipeline, use **`USER
 | Reset | Generator attempts both deletions every run; server never resets files |
 | Host and port | `0.0.0.0:5000` |
 | Debug/reloader | `debug=True`, `use_reloader=False` |
+| Dashboard locations | Country/subdivision profile counts and title-cased `user_names` lists; no user IDs, filters, or result limit |
 | User-posts list | All posts matching `userid`; no limit, pagination, or explicit ordering |
 | Profile/full-profile/user-posts parameter | Exactly `userid`; required and nonempty, but not trimmed or format-validated |
 | Single-post parameter | Exactly `postid`; required and nonempty, but not trimmed or format-validated |
@@ -585,7 +586,7 @@ print(result["message"])
         "country": "Canada",
         "user_counts": 1,
         "city_users": [
-          {"city_code": "CA-ON", "city": "Ontario", "user_counts": 1}
+          {"city_code": "CA-ON", "city": "Ontario", "user_counts": 1, "user_names": ["Alex Jones"]}
         ]
       },
       {
@@ -593,8 +594,8 @@ print(result["message"])
         "country": "United States",
         "user_counts": 2,
         "city_users": [
-          {"city_code": "US-CA", "city": "California", "user_counts": 1},
-          {"city_code": "US-NY", "city": "New York", "user_counts": 1}
+          {"city_code": "US-CA", "city": "California", "user_counts": 1, "user_names": ["Jane Doe"]},
+          {"city_code": "US-NY", "city": "New York", "user_counts": 1, "user_names": ["John Smith"]}
         ]
       }
     ]
@@ -607,15 +608,20 @@ print(result["message"])
 | `user_counts` | Integer `COUNT(*)` from `users`, including all account statuses and accounts without profiles |
 | `post_counts` | Integer `COUNT(*)` from `posts`, including all visibility values |
 | `country_users` | List of country dictionaries with `country_code`, `country`, summed integer `user_counts`, and nested `city_users` |
-| `country_users[].city_users` | List of `city_code`/`city` strings and integer `user_counts` for each stored country/subdivision-code group |
+| `country_users[].city_users` | List of four-field dictionaries: `city_code`, `city`, integer `user_counts`, and `user_names`, for each normalized country/subdivision-code pair |
+| `country_users[].city_users[].user_names` | List of first/last display-name strings from profiles in that location; one entry per counted profile, including repeated names |
 
-Country/subdivision totals count **profiles**, not a join to accounts, and may differ from the top-level `user_counts` in a partially populated or inconsistent database. SQL groups by `user_country_code, user_city_code` and orders by those stored codes ascending. Python then collects those rows into country dictionaries and sums their subdivision counts; each country's `user_counts` equals the sum of its `city_users` counts.
+Country/subdivision totals and name lists count **profiles**, not a join to accounts, and may differ from the top-level `user_counts` in a partially populated or inconsistent database. SQL groups by **`user_country_code, user_city_code, user_first_name, user_last_name`** and orders by the two stored location codes ascending. Python first combines those name groups into one entry per normalized country/subdivision-code pair, then nests the entries under countries. Each country's `user_counts` equals the sum of its `city_users` counts, and each subdivision's `user_counts` equals `len(user_names)`.
 
-Codes/names use `'Unknown'` for empty/SQL `NULL` results. Grouping and ordering happen **before** these fallbacks. The query does not group by country/subdivision names: inconsistent names within a code pair are selected by SQLite without normalization, and each country uses the name from its first encountered group. Different raw country codes that fall back to `'Unknown'` merge into one country dictionary, but raw subdivision groups remain separate list entries, even if their displayed codes are identical.
+Each display name uses **`str(first_name or 'Unknown').title()`** and **`str(last_name or 'Unknown').title()`**, joined by one space. A SQL name group's display name is repeated by that group's `COUNT(*)`; names are **not deduplicated**. Different stored names can also become identical after title-casing. Missing/empty name parts become `'Unknown'`, so both missing parts produce `'Unknown Unknown'`. These are not `profiles.user_name` values or stable identifiers, and the response contains no user IDs. Name-list ordering within a location is not guaranteed: the SQL `ORDER BY` does not include first/last names, and Python does not sort them.
+
+Country/subdivision codes and location names use `str(value or 'Unknown')` for empty/SQL `NULL` results. SQL grouping and ordering happen **before** these fallbacks; Python grouping happens **after** them. Different raw country or subdivision codes that normalize to the same pair merge into **one** subdivision entry, combining counts and name lists, rather than producing duplicate displayed-code entries. The query does not group by country/subdivision names: inconsistent location names within a SQL group are selected by SQLite without normalization. Each combined subdivision keeps the location names from its first encountered row, and each country keeps the country name from its first encountered subdivision. Output follows query encounter order, not a separate sort of normalized codes or display names.
 
 Despite the `city_users`/`city` names, generated values describe **ISO subdivisions**, not necessarily cities, and need not geographically match their country. The illustrative example uses matching locations for readability; the generator does not guarantee that relationship.
 
-The helper opens **two separate connections**: one combined query counts accounts and posts, and the second groups profiles. There is no shared snapshot between those queries, cache, filter, pagination, record limit, or table-selection parameter. It requires `users`, `posts`, and `profiles`, but does not query follows, reactions, comments, or logs. Existing empty tables return zero totals and `country_users: []`.
+The helper opens **two separate connections**: one combined query counts accounts and posts, and the second groups profiles by location and first/last names. It requires `users`, `posts`, and `profiles`, including the four location columns and `user_first_name`/`user_last_name`, but does not query follows, reactions, comments, or logs. Existing empty tables return zero totals and `country_users: []`.
+
+There is no shared snapshot between the queries, cache, filter, pagination, record limit, or table-selection parameter. `/dashboard?userid=<id>&records=1&fields=user_counts` still returns all location groups and their full name lists; these parameters are ignored and cannot suppress names. Adding names makes this an **unrestricted profile-name listing by stored location**, not anonymous aggregate statistics. The helper constructs all groups and one display-name entry per profile in memory; payload size grows with profile count. See [SampleAPIResponse/dashboard.json](SampleAPIResponse/dashboard.json) for a larger saved example.
 
 Direct call:
 
@@ -1577,7 +1583,7 @@ These are ordinary Python result dictionaries, not serialized JSON or HTTP bodie
 
 - Home only returns success at step `"1"`.
 - Health: imports `"1"`, system information `"2"`.
-- Dashboard: imports `"1"`, path `"2"`, combined account/post counts `"3"`, country/subdivision grouping `"4"`, response construction `"5"`.
+- Dashboard: imports `"1"`, path `"2"`, combined account/post counts `"3"`, country/subdivision/first-name/last-name grouping `"4"`, location aggregation and display-name response construction `"5"`.
 - Profile: imports `"1"`, path `"2"`, names/bio/location-code query `"3"`, positive/negative post-reaction/comment/post counts `"4"`, following/followed counts `"5"`, response construction `"6"`.
 - Full profile: imports `"1"`, path `"2"`, account/profile details `"3"`, follow identities/counts `"4"`, authored posts/counts `"5"`, post-reaction identities `"6"`, joined comments `"7"`, conditional comment-reaction counts `"8"`, conditional comment-reaction identities `"9"`, response construction `"10"`.
 - Database details: imports `"1"`, path `"2"`, initial user-ID query `"3"`; per-user profile `"4"`, follows `"5"`, posts/counts `"6"`, post-reaction identities `"7"`, comments `"8"`, conditional comment-reaction counts `"9"`, conditional identities `"10"`, response assembly `"11"`, success `"12"`. Unlike the other API helpers, response assembly is not wrapped in a helper-level `try` block; an assembly exception reaches the Flask handler's catch or the direct caller.
@@ -1754,10 +1760,13 @@ PY
 | `/databasedetails` is slow or returns a large response | It expands every account using seven connections per user after the initial ID query. Parameters do not limit/filter it. Prefer a single-user route or an explicitly limited SQLite query. |
 | `/databasedetails` returns HTTP `500` | Step `"3"` reads users, `"4"`–`"10"` perform per-user profile/follow/post/comment/reaction queries. One failed user aborts the whole result. Check the current schema and SQLite parameter limits. |
 | `/databasedetails` returns an empty user list | An existing empty `users` table yields `{"records": {"user_details": []}}` without checking other tables. This is not a readiness check. |
-| `/dashboard` omits follow/reaction/comment totals | Expected: its `records` contain only `user_counts`, `post_counts`, and `country_users`, with nested `city_users`. Use read-only SQLite checks for other tables. |
+| `/dashboard` omits follow/reaction/comment totals | Expected: its `records` contain only `user_counts`, `post_counts`, and `country_users`, with nested `city_users` containing counts and `user_names`. Use read-only SQLite checks for other tables. |
 | Country totals differ from the dashboard account total | Grouping counts profiles; top-level `user_counts` counts accounts independently. Check partial generation, missing profiles, or orphaned data. |
-| `/dashboard` returns HTTP `500` | Inspect `Dashboard-Route-Function`: step `"3"` queries users/posts together; `"4"` groups profiles by country/subdivision; `"5"` constructs the response. Check file/schema/permissions. |
+| `/dashboard` returns HTTP `500` | Inspect `Dashboard-Route-Function`: step `"3"` queries users/posts together; `"4"` groups profiles by country/subdivision and first/last names; `"5"` combines locations and builds name lists. Check file/schema/permissions, including profile name and location columns. |
 | Dashboard city counts are nested or geographically inconsistent | Each country's `city_users` holds subdivision-code groups. The generator samples subdivisions independently of countries; the names do not guarantee actual cities. |
+| Dashboard names repeat or differ from generated usernames | `user_names` contains title-cased first/last display names, one per counted profile, not unique usernames or user IDs. Duplicate names are retained; each subdivision count equals its list length. |
+| Dashboard fallback locations are combined | Python merges normalized country/subdivision-code pairs after SQL grouping. Empty/SQL `NULL` codes become `'Unknown'`; counts and names for the same normalized pair share one subdivision entry. |
+| Dashboard names cannot be hidden with `fields` or limited with `records` | Both parameters are ignored. The full location/name listing is returned without authentication; use an explicit SQLite projection if you need counts only. |
 | `/api/userposts` returns HTTP `400` | Supply exact `userid` with a nonempty value; there is no `records` validation. |
 | `/api/userposts` returns HTTP `500` | Step `"3"` queries posts/likes/comments; `"4"` builds the response. Those three tables must exist; users/profiles and `comments.comment_id` are not queried. |
 | `/api/userposts` is empty while posts exist | It filters by the stored author ID; that user may have no posts, or the ID may be from an older run. An unmatched author normally returns HTTP `200` with an empty list. |
@@ -1823,7 +1832,7 @@ PY
 ### Security and data handling
 
 - **Development data only:** fictional profiles and hashes of public user IDs are not production credentials.
-- **No authentication/authorization:** dashboard statistics, compact-profile summaries, full-profile account emails/birth dates/addresses/statuses/user IDs, follow/reaction identities, and post/comment content are visible to callers. `/databasedetails` exposes those full details for all accounts in one request. Suspended/deleted accounts and private/followers-only posts are not filtered. Full-profile verification/status fields are returned metadata, not access controls.
+- **No authentication/authorization:** dashboard counts and profile display names grouped by stored location, compact-profile summaries, full-profile account emails/birth dates/addresses/statuses/user IDs, follow/reaction identities, and post/comment content are visible to callers. `/dashboard` is not anonymous statistics, and query parameters cannot hide its names. `/databasedetails` exposes full details for all accounts in one request. Suspended/deleted accounts and private/followers-only posts are not filtered. Full-profile verification/status fields are returned metadata, not access controls.
 - **Host information is exposed:** `/health` reveals OS, architecture, logical CPU count, memory, and storage data without authentication.
 - **Sensitive logs:** headers/parameters/IPs are plaintext and unredacted, potentially including tokens/cookies. Keep secrets out of requests and manage access/retention.
 - **Development server only:** debug mode and binding to all interfaces are unsafe for untrusted/production exposure.
@@ -1838,7 +1847,8 @@ PY
 - **Follow overhead:** each attempt rebuilds a non-self candidate list proportional to user count; duplicates do not guarantee an exact target.
 - **Comment/post volume:** one insert per requested row, plus multi-paragraph Faker generation for posts; generation is not streamed in bounded memory.
 - **Location overhead:** up to 100 attempts per profile, repeatedly rebuilding the full subdivision list after successful country lookups, without geographic filtering.
-- **On-demand queries:** dashboard uses two independent connections, compact profile three, full profile seven, user-post lookup one, and single-post lookup one or two depending on joined comment IDs. There is no cache or explicit shared read transaction spanning separate SELECTs. Country/subdivision grouping and user activity/follow counts can scan large tables; there are no dedicated indexes on `likes.user_id` or `comments.user_id`.
+- **On-demand queries:** dashboard uses two independent connections, compact profile three, full profile seven, user-post lookup one, and single-post lookup one or two depending on joined comment IDs. There is no cache or explicit shared read transaction spanning separate SELECTs. Country/subdivision/name grouping and user activity/follow counts can scan large tables; there are no dedicated indexes on `likes.user_id` or `comments.user_id`.
+- **Dashboard name expansion:** SQL fetches grouped profile names, then Python builds a `user_names` list with one entry per counted profile. This adds memory and response bytes proportional to profile count, even when many profiles share a location or name. There is no name deduplication, pagination, or counts-only mode.
 - **Payloads are uncapped:** user-post lookup returns every post by the supplied author; single-post lookup returns every comment with a matching commenter profile, including comment-reaction counts. There is no pagination, explicit ordering, or field selection. User-post lookup runs three correlated count subqueries per post; single-post lookup runs two post-reaction count subqueries, a comment query, and an optional batched comment-reaction query. The batch uses one SQLite parameter per comment ID and is not chunked, so large lists can exceed the connection's variable limit. Profile returns a fixed eleven-field object without ID lists.
 - **Full-profile expansion:** all authored posts, joined comments, and reacting-user identity lists are returned together. The post-count query joins reactions and comments before distinct aggregation, which can create large intermediate results; Python repeatedly filters fetched reaction/comment lists for individual posts/comments. Both comment-reaction batches use one parameter per joined non-NULL comment ID without chunking. Use compact-profile/user-post/single-post routes when their smaller response contracts meet your needs.
 - **Database-wide expansion:** `/databasedetails` repeats the full-profile query/assembly workload for each account, using `1 + 7 × U` connections on a successful request for `U` accounts. It builds the entire user list and nested content in memory; ignored query parameters cannot bound the work, and a failure prevents a partial response.
@@ -1887,7 +1897,7 @@ The closed project has no committed automated unit/integration test suite or con
 
 1. Generate the [separate sample dataset](#alternative-separate-programmatic-dataset).
 2. Run read-only count, integrity, foreign-key, and schema inspections with the sample paths.
-3. Call `dashboard_route_function(dummy_database_file_path=...)` and compare `user_counts`, `post_counts`, and country/subdivision groups with SQL. Check every country's `user_counts` equals its nested `city_users` sum.
+3. Call `dashboard_route_function(dummy_database_file_path=...)` and compare `user_counts`, `post_counts`, and country/subdivision groups with SQL. Check every country's `user_counts` equals its nested `city_users` sum and each subdivision's `user_counts` equals `len(user_names)`. Compare names as multisets of title-cased first/last names, not unique usernames or ordered lists; retain duplicates. With the five-profile sample, subdivision counts and name-list lengths sum to five. Use a separate fixture for repeated names, empty/SQL `NULL` name parts, and raw location codes that merge after the `'Unknown'` fallback.
 4. Call `user_posts_route_function(database_file_path=..., user_id=...)`; compare `message["records"]` with that user's post titles/bodies and separate positive/negative reaction and comment counts. Each record must have exactly five fields and no IDs. With the sample dataset, lists across all five users contain three posts in total; an individual user may have none.
 5. Call `post_route_function(database_file_path=..., post_id=...)`; compare its **five exact keys**, positive/negative post counts, and joined `post_comments` with SQL. Each comment has four fields, including separate reaction counts from `comment_likes`. Check an unmatched ID's placeholders and an empty string; only the HTTP route rejects an empty ID. The HTTP response wraps the helper's `message` in `post_details`.
 6. Call `profile_route_function(database_file_path=..., user_id=...)`; compare its **eleven exact keys**, five strings (including bio), and six counts with SQL. Check positive/negative post reactions, both follow directions, and an unmatched ID/empty string; only the HTTP route rejects an empty ID. Its helper `message` is unwrapped; the HTTP response wraps it in `user_details`.
@@ -1897,7 +1907,7 @@ The closed project has no committed automated unit/integration test suite or con
 10. Inspect all 8 unique comment IDs and 12 comment reactions in the sample dataset. Confirm no duplicate `(comment_id, user_id)` pairs, valid statuses, and matching referenced comments/profiles. Post/compact-profile/user-post reaction counts must remain based on `likes`; single-post and full-profile comments use `comment_likes`.
 11. Call `database_details_route_function(database_file_path=...)`; verify `message["records"]["user_details"]` contains five entries for the five sample accounts and each matches a direct full-user-profile call, without assuming order. Check the empty-users result against a separate fresh schema. HTTP exposes the list at `records.user_details`, not top-level `user_details`.
 
-Direct API helpers do not log requests; `app.py` handlers do. For HTTP checks against the validated application databases, verify all eight success shapes; missing/empty/unmatched `userid` and `postid`; ignored extra query parameters (including `records=abc`); and corresponding log rows. Full-user-profile HTTP checks must cover its three nested sections, Boolean verification, and follow/post/comment reaction identities. Database-details checks must cover its `records.user_details` list and ignored filtering/limit parameters. Unregistered routes, including `/api/fullprofile` and `/api/posts`, should return `404`, not a record list.
+Direct API helpers do not log requests; `app.py` handlers do. For HTTP checks against the validated application databases, verify all eight success shapes; missing/empty/unmatched `userid` and `postid`; ignored extra query parameters (including `records=abc`); and corresponding log rows. Dashboard checks must cover `records.country_users[].city_users[].user_names`, repeated-name/count consistency, and the fact that extra parameters do not hide names or restrict locations. Full-user-profile HTTP checks must cover its three nested sections, Boolean verification, and follow/post/comment reaction identities. Database-details checks must cover its `records.user_details` list and ignored filtering/limit parameters. Unregistered routes, including `/api/fullprofile` and `/api/posts`, should return `404`, not a record list.
 
 Use `PRAGMA table_xinfo(profiles)` for generated columns and codes, `PRAGMA table_info(users)` for verification text/defaults, and `PRAGMA table_info(comments)`/`PRAGMA table_info(comment_likes)` for comment IDs/reactions. Small random samples need not include every account/reaction status. Compare returned post/comment/follow/reaction collections without assuming order; no order is guaranteed. Compact-profile/user-post/single-post responses omit identity lists; full profiles include followed/following/reacting-user identities but still omit post/comment IDs. Do not require country and subdivision codes to agree geographically. Schema defaults apply to omitted columns, not explicit empty strings/SQL `NULL`; generator/API fallbacks are separate behaviors.
 
